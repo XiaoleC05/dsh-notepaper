@@ -1,0 +1,7 @@
+# dsh-notepaper — 侧边栏便签 bundle 的 loader 行。
+#
+# 宿主半部把便签保存到 <DSH_HOME>/storages/notepaper/notes.json，并在
+# /notepaper/api 提供仅限工作区所有者访问的读写接口。
+- insert:
+    - id: notepaper
+      name: 'dsh-notepaper'

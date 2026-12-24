@@ -1,0 +1,7 @@
+node_modules/
+*.tgz
+*.log
+.tmp/
+.local/
+.DS_Store
+coverage/

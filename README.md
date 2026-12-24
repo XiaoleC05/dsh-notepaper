@@ -1,0 +1,117 @@
+# dsh-notepaper
+
+> 侧边栏便签插件 · DeepSeek Harness (DSH) · 桌面便签
+
+在 DSH 侧边栏里放一叠便签：随手记录、着色、置顶和搜索，自动保存到本机。
+
+[![CI](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml/badge.svg)](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-5645d4.svg)](LICENSE)
+![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.3-0a1530)
+
+## 界面预览
+
+![便签桌面界面预览](docs/preview.png)
+
+> 上图由仓库内的本地测试台（真实 Chrome + 真实客户端代码 + 真实宿主 API）渲染，用于检查布局与交互；不是 DSH 桌面窗口的截图。DSH 中的侧边栏入口与主面板注册另由真实运行实例验证。
+
+## 功能
+
+- **侧边栏入口**：在 DSH 的侧栏面板列表中显示「便签」图标，点击即可打开便签桌面。
+- **便签编辑**：标题、正文、7 种便签纸颜色、置顶；650ms 防抖自动保存，并显示保存中、已保存、未保存和失败重试状态。
+- **整理与查找**：按标题或正文即时搜索，按颜色筛选；置顶便签优先，其余按最近编辑时间排序。
+- **不产生空垃圾**：新建后未填写任何内容的空便签，在关闭时会被静默丢弃。
+- **本地持久化**：保存在 `<DSH_HOME>/storages/notepaper/notes.json`，原子写入；若文件损坏，会先改名为 `notes.json.corrupt-<时间戳>` 备份，再从空桌面开始。
+- **认真对待隐私**：便签只在本机读写，不发送到任何网络位置；读取和修改接口仅允许工作区所有者调用，并校验同源 POST。
+- **双语文案**：界面随 DSH 语言在简体中文 / English 之间切换；界面跟随 DSH 的明暗主题。
+- **无第三方运行时依赖**：宿主只依赖 Node 内置模块，浏览器端只使用 DSH 注入的 React。
+- **可访问性**：编辑器和删除确认提供焦点约束与焦点恢复，`Esc` 关闭，`⌘/Ctrl + Enter` 完成；支持 `prefers-reduced-motion`。
+
+界面设计说明见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+## 安装
+
+适用 DSH `^0.3.0-rc.3`（已在 `0.3.0-rc.5` 上验证），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。
+
+### 从 GitHub Release 安装（推荐）
+
+1. 打开本仓库的 [Releases](https://github.com/XiaoleC05/dsh-notepaper/releases)，下载最新的 `dsh-notepaper-<版本>.tgz`。
+2. 在 DSH 中打开「插件 → 添加插件」，选择该 `.tgz` 文件并按界面提示安装。
+3. 在插件列表里启用 **便签**（Notepaper）。
+4. 刷新页面后，左侧边栏的面板列表会出现「便签」图标。
+
+### 从源码安装（开发时）
+
+```powershell
+git clone https://github.com/XiaoleC05/dsh-notepaper.git
+cd dsh-notepaper
+npm test
+```
+
+然后在 DSH 的「插件 → 添加插件」中选择本仓库目录；如果界面只接受打包文件，先执行 `npm pack`，再安装生成的 `dsh-notepaper-<版本>.tgz`。
+
+## 使用
+
+1. 点击侧边栏的「便签」图标。
+2. 点击 **新建便签**，或点击任意一张便签。
+3. 输入标题和正文，选择颜色，需要时点击 **置顶**。右上角的保存状态会变为「已保存」。
+4. 点击 **完成** 或按 `Esc` 关闭编辑器；也可以按 `⌘/Ctrl + Enter`。
+5. 删除便签时会出现一次内联确认，避免误删。
+
+便签数据保存在本机：
+
+- Windows：`%DSH_HOME%\storages\notepaper\notes.json`
+- macOS / Linux：`$DSH_HOME/storages/notepaper/notes.json`
+- 如果未设置 `DSH_HOME`，则回退到 `~/.dsh/storages/notepaper/notes.json`
+
+要做备份，复制这个 JSON 文件即可。
+
+## 兼容性
+
+- DSH `0.3.0-rc.5` 已测试；`manifest.engines.dsh` 声明为 `^0.3.0-rc.3`。
+- 使用 DSH 的 `sidebar.panellist` 与 `main` 插槽注册界面；侧边栏入口始终保留，即使 Workbench 等其他插件也在使用侧栏。
+- 浏览器端模块 id 与包名一致，均为 `dsh-notepaper`。
+- 依赖的宿主服务：`webServer`（HTTP API）与 `locale`（界面语言）。
+
+## 数据与接口
+
+宿主半部在 `/notepaper/api` 挂载以下接口，全部要求工作区所有者身份：
+
+| 方法与路径 | 用途 |
+|---|---|
+| `GET /notepaper/api/health` | 健康检查 |
+| `GET /notepaper/api/state` | 读取全部便签 |
+| `POST /notepaper/api/notes/save` | 新建或更新一张便签 |
+| `POST /notepaper/api/notes/delete` | 删除一张便签（幂等） |
+
+POST 请求要求 `Content-Type: application/json` 且通过同源校验。更新时未提供的字段会保留；`createdAt`、`updatedAt` 始终由宿主生成。单条标题最多 160 字符、正文最多 20000 字符，最多 1000 条便签。
+
+## 开发
+
+```powershell
+npm run check   # 检查全部 JS 语法与 JSON 是否合法
+npm test        # 存储、HTTP API、客户端注册/纯函数、插件清单测试
+npm pack --dry-run
+```
+
+仓库结构：
+
+| 路径 | 说明 |
+|---|---|
+| `index.js` | DSH 宿主入口，挂载 `/notepaper/api` |
+| `client.js` | 浏览器模块：侧边栏图标、便签桌面、编辑器与样式 |
+| `src/host/store.js` | JSON 文件存储、校验、串行写入与损坏隔离 |
+| `src/host/http.js` | 仅所有者可访问的 HTTP API 适配器 |
+| `cordis.patch.yml` | bundle 的 Cordis loader 行 |
+| `locale/` | 插件列表使用的标题与描述 |
+| `test/` | Node 内置测试运行器的测试 |
+| `docs/DESIGN.md` | 设计来源与令牌说明 |
+
+无需 `npm install` 即可运行测试，因为项目没有第三方运行时依赖。
+
+## 设计说明
+
+界面参考 Notion 的设计语言：深海军蓝头图、紫色矩形主按钮、糖果色便签纸、8px 圆角按钮和 12px 圆角卡片。它只是一份设计灵感，不代表 Notion 官方规格、合作或背书；项目未使用 Notion 的商标、字体文件或图片素材。细节、令牌和已知差距见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+## 许可
+
+[MIT](LICENSE) © 2026 XiaoleC05

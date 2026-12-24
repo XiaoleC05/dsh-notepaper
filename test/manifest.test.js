@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const read = file => readFile(resolve(root, file), 'utf8');
+
+test('manifest and bundle metadata point at the right files', async () => {
+  const manifest = JSON.parse(await read('package.json'));
+  assert.equal(manifest.name, 'dsh-notepaper');
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(manifest.type, 'module');
+  assert.equal(manifest.main, './index.js');
+  assert.equal(manifest.license, 'MIT');
+  assert.equal(manifest.icon, 'icon.svg');
+  assert.equal(manifest.repository.url, 'git+https://github.com/XiaoleC05/dsh-notepaper.git');
+  assert.equal(manifest.dsh.manifestVersion, 1);
+  assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
+  assert.equal(manifest.dsh.client.platform, 'web');
+  assert.equal(manifest.dsh.client.immediately, true);
+  assert.deepEqual(manifest.dsh.client.inject, [
+    '@deepseek-ai/dsh-client-ui-layout',
+    '@deepseek-ai/dsh-client-ui-sidebar',
+  ]);
+  assert.equal(manifest.engines.node, '>=22');
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.3');
+  assert.equal(manifest.exports['.'], './index.js');
+  assert.equal(manifest.exports['./client'], './client.js');
+  assert.equal(manifest.exports['./icon'], './icon.svg');
+  assert.equal(manifest.dependencies, undefined);
+  for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'src/host', 'locale/*.json', 'icon.svg', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+    assert.ok(manifest.files.includes(file), file);
+  }
+});
+
+test('client loader id matches the package and bundle patch', async () => {
+  const manifest = JSON.parse(await read('package.json'));
+  const client = await read('client.js');
+  const loader = client.match(/window\.__ModuleLoader__\.load\(\{\s*id:\s*'([^']+)'/);
+  assert.ok(loader, 'client has a module loader id');
+  assert.equal(loader[1], manifest.name);
+  const patch = await read('cordis.patch.yml');
+  assert.match(patch, /- insert:/);
+  assert.match(patch, /id:\s*notepaper/);
+  assert.match(patch, /name:\s*'dsh-notepaper'/);
+});
+
+test('locale metadata, icon and documentation exist', async () => {
+  for (const language of ['zh', 'en']) {
+    const metadata = JSON.parse(await read(`locale/${language}.json`));
+    assert.ok(metadata.meta.title.length > 0);
+    assert.ok(metadata.meta.description.length > 30);
+  }
+  const icon = await read('icon.svg');
+  assert.match(icon, /^<svg[^>]*width="36"[^>]*height="36"[^>]*viewBox="0 0 36 36"/);
+  assert.doesNotMatch(icon, /<script|<style|<foreignObject|<image/i);
+  for (const file of [
+    'README.md',
+    'CHANGELOG.md',
+    'LICENSE',
+    'docs/DESIGN.md',
+    'scripts/check-syntax.mjs',
+    'src/host/store.js',
+    'src/host/http.js',
+    'test/store.test.js',
+    'test/http.test.js',
+    'test/client.test.js',
+    'test/manifest.test.js',
+  ]) {
+    const content = await read(file);
+    assert.ok(content.length > 0, file);
+  }
+});

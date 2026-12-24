@@ -1,0 +1,69 @@
+{
+  "name": "dsh-notepaper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "侧边栏便签：在 DSH 中随手记录、着色、置顶和搜索保存在本机的便签。",
+  "main": "./index.js",
+  "icon": "icon.svg",
+  "author": "XiaoleC05",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/XiaoleC05/dsh-notepaper.git"
+  },
+  "homepage": "https://github.com/XiaoleC05/dsh-notepaper#readme",
+  "bugs": {
+    "url": "https://github.com/XiaoleC05/dsh-notepaper/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "notepad",
+    "notes",
+    "sticky-notes",
+    "sidebar"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src/host",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/store.test.js test/http.test.js test/client.test.js test/manifest.test.js",
+    "check": "node scripts/check-syntax.mjs"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

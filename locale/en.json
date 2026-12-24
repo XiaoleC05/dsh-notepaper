@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notepaper",
+    "description": "Adds a Notepaper entry to the sidebar: capture, color, pin, and search sticky notes. Notes are saved automatically in the local DSH data directory."
+  }
+}
