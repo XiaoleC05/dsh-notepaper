@@ -1,6 +1,6 @@
 // File-backed note store for dsh-notepaper.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 export const STORE_VERSION = 1;
@@ -112,11 +112,15 @@ function isStoredNote(value) {
     typeof value.id === 'string' &&
     ID_PATTERN.test(value.id) &&
     typeof value.title === 'string' &&
+    value.title.length <= LIMITS.title &&
     typeof value.body === 'string' &&
+    value.body.length <= LIMITS.body &&
     NOTE_COLORS.includes(value.color) &&
     typeof value.pinned === 'boolean' &&
     typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string'
+    typeof value.updatedAt === 'string' &&
+    Number.isFinite(Date.parse(value.createdAt)) &&
+    Number.isFinite(Date.parse(value.updatedAt))
   );
 }
 
@@ -141,18 +145,31 @@ async function readState(file) {
   }
   const seen = new Set();
   const notes = [];
+  let repaired = false;
   for (const item of parsed.notes) {
-    if (!isStoredNote(item) || seen.has(item.id)) continue;
+    if (!isStoredNote(item) || seen.has(item.id)) {
+      repaired = true;
+      continue;
+    }
     seen.add(item.id);
     notes.push(copyNote(item));
+  }
+  if (repaired) {
+    // Keep the original readable notes plus a full backup of the file that
+    // contained the damaged/duplicate entries. Never drop data silently.
+    await copyFile(file, await backupPath(file));
+    await writeState(file, { notes });
   }
   return { version: STORE_VERSION, notes };
 }
 
-async function quarantine(file) {
+async function backupPath(file) {
   const suffix = new Date().toISOString().replace(/[:.]/g, '-');
-  const backup = `${file}.corrupt-${suffix}`;
-  await rename(file, backup);
+  return `${file}.corrupt-${suffix}-${randomUUID().slice(0, 8)}`;
+}
+
+async function quarantine(file) {
+  await rename(file, await backupPath(file));
 }
 
 async function writeState(file, state) {

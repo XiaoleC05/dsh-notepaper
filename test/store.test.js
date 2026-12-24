@@ -168,6 +168,57 @@ test('quarantines a corrupt notes file and starts from an empty desk', async () 
   }
 });
 
+test('keeps valid notes and backs up the file when individual entries are invalid', async () => {
+  const { file, cleanup } = await makeStoreFile();
+  const good = {
+    id: 'good',
+    title: 'Good',
+    body: '',
+    color: 'yellow',
+    pinned: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  try {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(
+      file,
+      JSON.stringify({
+        version: 1,
+        notes: [
+          good,
+          { ...good, id: 'bad-color', color: 'neon' },
+          { ...good, id: 'bad-title', title: 'x'.repeat(LIMITS.title + 1) },
+          { ...good },
+        ],
+      }),
+      'utf8',
+    );
+
+    const store = new NotepaperStore(file);
+    assert.deepEqual((await store.list()).map(note => note.id), ['good']);
+    const backups = (await readdir(dirname(file))).filter(name => name.startsWith('notes.json.corrupt-'));
+    assert.equal(backups.length, 1);
+    const backup = JSON.parse(await readFile(join(dirname(file), backups[0]), 'utf8'));
+    assert.equal(backup.notes.length, 4, 'backup keeps every original entry');
+    const cleaned = JSON.parse(await readFile(file, 'utf8'));
+    assert.deepEqual(cleaned.notes.map(note => note.id), ['good']);
+
+    await writeFile(
+      file,
+      JSON.stringify({ version: 1, notes: [{ ...good, id: 'oversized', title: 'x'.repeat(LIMITS.title + 1) }] }),
+      'utf8',
+    );
+    const second = new NotepaperStore(file);
+    assert.deepEqual(await second.list(), []);
+    const backupsAfterSecond = (await readdir(dirname(file))).filter(name => name.startsWith('notes.json.corrupt-'));
+    assert.equal(backupsAfterSecond.length, 2, 'a second repair never overwrites the first backup');
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).notes, []);
+  } finally {
+    await cleanup();
+  }
+});
+
 test('enforces the note limit for creation while allowing edits', async () => {
   const { file, cleanup } = await makeStoreFile();
   try {

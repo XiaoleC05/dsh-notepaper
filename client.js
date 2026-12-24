@@ -89,6 +89,7 @@ window.__ModuleLoader__.load({
       'editor.saving': '保存中…',
       'editor.saveError': '保存失败',
       'editor.retry': '重试',
+      'editor.unsaved': '未保存',
       'toast.dismiss': '关闭通知',
       'toast.deleted': '便签已删除',
       'toast.deleteFailed': '删除失败：{message}',
@@ -172,6 +173,7 @@ window.__ModuleLoader__.load({
       'editor.saving': 'Saving…',
       'editor.saveError': 'Couldn’t save',
       'editor.retry': 'Retry',
+      'editor.unsaved': 'Not saved',
       'toast.dismiss': 'Dismiss notification',
       'toast.deleted': 'Note deleted',
       'toast.deleteFailed': 'Couldn’t delete: {message}',
@@ -276,6 +278,7 @@ window.__ModuleLoader__.load({
         createdAt: now,
         updatedAt: now,
         saved: false,
+        isNew: true,
       };
     }
 
@@ -291,7 +294,79 @@ window.__ModuleLoader__.load({
         createdAt: typeof value.createdAt === 'string' ? value.createdAt : now,
         updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now,
         saved: true,
+        isNew: false,
       };
+    }
+
+    const DRAFT_CACHE_KEY = 'notepaper:unsaved:v1';
+    let writeTail = Promise.resolve();
+
+    function enqueueWrite(work) {
+      const result = writeTail.then(work);
+      writeTail = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return result;
+    }
+
+    function waitForWrites() {
+      return writeTail;
+    }
+
+    function normalizeCachedNote(value) {
+      const base = normalizeServerNote(value);
+      if (!base) return null;
+      return { ...base, saved: false, isNew: value.isNew === true };
+    }
+
+    function loadDraftCache() {
+      const cache = new Map();
+      try {
+        const storage = globalThis.localStorage;
+        const raw = storage && typeof storage.getItem === 'function' ? storage.getItem(DRAFT_CACHE_KEY) : null;
+        if (!raw) return cache;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return cache;
+        for (const entry of parsed.slice(0, 1000)) {
+          const note = normalizeCachedNote(entry);
+          if (note) cache.set(note.id, note);
+        }
+      } catch {
+        /* localStorage can be unavailable; the in-memory cache is still used */
+      }
+      return cache;
+    }
+
+    const draftCache = loadDraftCache();
+
+    function persistDraftCache() {
+      try {
+        const storage = globalThis.localStorage;
+        if (!storage) return;
+        if (draftCache.size === 0) storage.removeItem(DRAFT_CACHE_KEY);
+        else storage.setItem(DRAFT_CACHE_KEY, JSON.stringify([...draftCache.values()]));
+      } catch {
+        /* quota or disabled storage must never break editing */
+      }
+    }
+
+    function rememberDraft(note) {
+      draftCache.set(note.id, {
+        id: note.id,
+        title: note.title,
+        body: note.body,
+        color: note.color,
+        pinned: note.pinned,
+        createdAt: note.createdAt,
+        updatedAt: note.updatedAt,
+        isNew: note.isNew === true,
+      });
+      persistDraftCache();
+    }
+
+    function forgetDraft(id) {
+      if (draftCache.delete(id)) persistDraftCache();
     }
 
     function sortNotes(notes) {
@@ -341,6 +416,7 @@ window.__ModuleLoader__.load({
       if (status === 'error') return { key: 'error', label: t('editor.saveError') };
       if (status === 'dirty') return { key: 'dirty', label: t('editor.dirty') };
       if (status === 'saved' || (draft && draft.saved === true)) return { key: 'saved', label: t('editor.saved') };
+      if (draft && draft.isNew !== true) return { key: 'unsaved', label: t('editor.unsaved') };
       return { key: 'idle', label: t('editor.new') };
     }
 
@@ -355,6 +431,16 @@ window.__ModuleLoader__.load({
 
     function paperOf(color) {
       return Object.prototype.hasOwnProperty.call(PAPER, color) ? PAPER[color] : PAPER.yellow;
+    }
+
+    function isBlankNewDraft(draft) {
+      return (
+        draft.isNew === true &&
+        draft.title.trim() === '' &&
+        draft.body.trim() === '' &&
+        draft.pinned !== true &&
+        draft.color === 'yellow'
+      );
     }
 
     const ICON_SHAPES = {
@@ -1107,6 +1193,7 @@ window.__ModuleLoader__.load({
 .np-saveState[data-status="saved"] .np-statusDot { background: #1F9D4B; }
 .np-saveState[data-status="saving"] .np-statusDot { background: #5645D4; animation: npPulse 1s ease-in-out infinite; }
 .np-saveState[data-status="dirty"] .np-statusDot { background: #C88300; }
+.np-saveState[data-status="unsaved"] .np-statusDot { background: #C88300; }
 .np-saveState[data-status="error"] .np-statusDot { background: #B42318; }
 .np-saveState[data-status="error"] { color: #8A2618; }
 .np-statusRetry {
@@ -1408,11 +1495,13 @@ window.__ModuleLoader__.load({
     }
 
     function EditorModal(props) {
-      const { draft, paper, t, status, onClose, onChange, onRetry, onDelete } = props;
+      const { draft, paper, t, status, returnFocus, onClose, onChange, onRetry, onDelete } = props;
       const dialogRef = useRef(null);
       const titleRef = useRef(null);
       const bodyRef = useRef(null);
       const cancelRef = useRef(null);
+      const deleteButtonRef = useRef(null);
+      const wasConfirmingRef = useRef(false);
       const closeRef = useRef(onClose);
       const confirmingRef = useRef(false);
       const [confirming, setConfirming] = useState(false);
@@ -1420,7 +1509,12 @@ window.__ModuleLoader__.load({
       confirmingRef.current = confirming;
 
       useEffect(() => {
-        const previous = typeof document !== 'undefined' ? document.activeElement : null;
+        const previous =
+          returnFocus && typeof returnFocus.focus === 'function'
+            ? returnFocus
+            : typeof document !== 'undefined'
+              ? document.activeElement
+              : null;
         const previousOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
         if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
         const root = dialogRef.current;
@@ -1455,6 +1549,7 @@ window.__ModuleLoader__.load({
           ).filter(element => element.offsetParent !== null || element === document.activeElement);
         };
         const onKeyDown = event => {
+          if (event.isComposing) return;
           if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -1514,7 +1609,15 @@ window.__ModuleLoader__.load({
       }, []);
 
       useEffect(() => {
-        if (confirming && cancelRef.current) cancelRef.current.focus();
+        if (confirming) {
+          wasConfirmingRef.current = true;
+          if (cancelRef.current) cancelRef.current.focus();
+          return;
+        }
+        if (wasConfirmingRef.current) {
+          wasConfirmingRef.current = false;
+          if (deleteButtonRef.current) deleteButtonRef.current.focus();
+        }
       }, [confirming]);
 
       const cancelDelete = () => setConfirming(false);
@@ -1626,7 +1729,7 @@ window.__ModuleLoader__.load({
               h(SaveState, { draft, status, t, onRetry }),
               h(
                 'button',
-                { type: 'button', className: 'np-editorDelete', title: t('editor.delete'), onClick: () => setConfirming(true) },
+                { ref: deleteButtonRef, type: 'button', className: 'np-editorDelete', title: t('editor.delete'), onClick: () => setConfirming(true) },
                 h(Icon, { name: 'trash', size: 15 }),
                 t('editor.delete'),
               ),
@@ -1675,13 +1778,13 @@ window.__ModuleLoader__.load({
 
       const draftRef = useRef(null);
       const editVersionRef = useRef(0);
-      const changedRef = useRef(false);
+      const noteVersionRef = useRef(new Map());
       const saveTimerRef = useRef(null);
-      const queueRef = useRef(Promise.resolve());
       const tombstonesRef = useRef(new Set());
       const toastIdRef = useRef(0);
       const searchRef = useRef(null);
       const flushRef = useRef(null);
+      const returnFocusRef = useRef(null);
 
       const showToast = (key, options = {}) => {
         toastIdRef.current += 1;
@@ -1693,21 +1796,13 @@ window.__ModuleLoader__.load({
         });
       };
 
-      function enqueueWrite(work) {
-        const result = queueRef.current.then(work);
-        queueRef.current = result.then(
-          () => undefined,
-          () => undefined,
-        );
-        return result;
-      }
-
       function enqueueSave(snapshot, version) {
         const id = snapshot.id;
         return enqueueWrite(async () => {
           if (tombstonesRef.current.has(id)) return;
           const openHere = () => draftRef.current !== null && draftRef.current.id === id;
-          if (openHere()) {
+          const isLatest = () => noteVersionRef.current.get(id) === version;
+          if (openHere() && isLatest()) {
             setSaveStatus('saving');
           }
           try {
@@ -1726,25 +1821,27 @@ window.__ModuleLoader__.load({
             const saved = normalizeServerNote(payload.note);
             if (!saved || saved.id !== id) throw new ApiError('invalid_response', 'The saved note was not returned');
             if (tombstonesRef.current.has(id)) return;
+            const latest = isLatest();
+            if (latest) forgetDraft(id);
             setNotes(list =>
               list
-                ? list.map(note => (note.id === id ? { ...note, saved: true } : note))
+                ? list.map(note => (note.id === id ? { ...note, saved: latest, isNew: false } : note))
                 : list,
             );
             if (openHere()) {
-              if (draftRef.current.saved !== true) {
-                const nextDraft = { ...draftRef.current, saved: true };
+              const current = draftRef.current;
+              const nextDraft = { ...current, saved: latest, isNew: false };
+              if (current.saved !== nextDraft.saved || current.isNew !== nextDraft.isNew) {
                 draftRef.current = nextDraft;
                 setEditor(nextDraft);
               }
-              if (version === editVersionRef.current) {
-                changedRef.current = false;
+              if (latest) {
                 setSaveStatus('saved');
               }
             }
           } catch (error) {
             if (tombstonesRef.current.has(id)) return;
-            if (openHere() && version === editVersionRef.current) {
+            if (openHere() && isLatest()) {
               setSaveStatus('error');
             }
             showToast('toast.saveFailed', { tone: 'error', error });
@@ -1755,15 +1852,42 @@ window.__ModuleLoader__.load({
       const enqueueRef = useRef({ enqueueSave });
       enqueueRef.current.enqueueSave = enqueueSave;
 
+      function ensureNoteVersion(id) {
+        const existing = noteVersionRef.current.get(id);
+        if (Number.isFinite(existing)) return existing;
+        const version = editVersionRef.current + 1;
+        editVersionRef.current = version;
+        noteVersionRef.current.set(id, version);
+        return version;
+      }
+
       useEffect(() => {
         let cancelled = false;
         setLoadError(null);
         setNotes(null);
-        request('/state')
+        waitForWrites()
+          .then(() => request('/state'))
           .then(payload => {
             if (cancelled) return;
             if (!Array.isArray(payload.notes)) throw new ApiError('invalid_response', 'The state response has no notes list');
             const list = payload.notes.map(normalizeServerNote).filter(Boolean);
+            const byId = new Map(list.map(note => [note.id, note]));
+            for (const cached of draftCache.values()) {
+              const local = normalizeCachedNote(cached);
+              if (!local) continue;
+              const existing = byId.get(local.id);
+              const merged = { ...(existing || {}), ...local, id: local.id, saved: false };
+              if (existing) {
+                const index = list.findIndex(note => note.id === local.id);
+                if (index !== -1) list[index] = merged;
+              } else {
+                list.push(merged);
+              }
+              byId.set(local.id, merged);
+            }
+            for (const note of list) {
+              if (note.saved === false) ensureNoteVersion(note.id);
+            }
             setNotes(list);
           })
           .catch(error => {
@@ -1793,23 +1917,32 @@ window.__ModuleLoader__.load({
       function updateDraft(patch) {
         const previous = draftRef.current;
         if (!previous) return;
-        const next = { ...previous, ...patch, updatedAt: new Date().toISOString() };
-        editVersionRef.current += 1;
-        changedRef.current = true;
+        const version = editVersionRef.current + 1;
+        editVersionRef.current = version;
+        noteVersionRef.current.set(previous.id, version);
+        const next = { ...previous, ...patch, updatedAt: new Date().toISOString(), saved: false };
         draftRef.current = next;
         setEditor(next);
         setNotes(list =>
           list
             ? list.map(note =>
                 note.id === next.id
-                  ? { ...note, title: next.title, body: next.body, color: next.color, pinned: next.pinned, updatedAt: next.updatedAt }
+                  ? {
+                      ...note,
+                      title: next.title,
+                      body: next.body,
+                      color: next.color,
+                      pinned: next.pinned,
+                      updatedAt: next.updatedAt,
+                      saved: false,
+                    }
                   : note,
               )
             : list,
         );
+        rememberDraft(next);
         setSaveStatus('dirty');
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        const version = editVersionRef.current;
         const snapshot = { ...next };
         saveTimerRef.current = setTimeout(() => {
           saveTimerRef.current = null;
@@ -1822,8 +1955,8 @@ window.__ModuleLoader__.load({
       function openNew() {
         if (notes === null || draftRef.current) return;
         const note = makeLocalNote();
-        editVersionRef.current = 0;
-        changedRef.current = false;
+        ensureNoteVersion(note.id);
+        returnFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
         draftRef.current = note;
         setQuery('');
         setColorFilter('all');
@@ -1835,8 +1968,8 @@ window.__ModuleLoader__.load({
       function openNote(note) {
         if (draftRef.current) return;
         const draft = { ...note };
-        editVersionRef.current = 0;
-        changedRef.current = false;
+        ensureNoteVersion(draft.id);
+        returnFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
         draftRef.current = draft;
         setEditor(draft);
         setSaveStatus('idle');
@@ -1849,36 +1982,28 @@ window.__ModuleLoader__.load({
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
         }
-        const version = editVersionRef.current;
-        const hadChanges = changedRef.current;
+        const version = ensureNoteVersion(draft.id);
         draftRef.current = null;
-        editVersionRef.current = 0;
-        changedRef.current = false;
         setEditor(null);
         setSaveStatus('idle');
-        const blankNew =
-          draft.saved !== true &&
-          draft.title.trim() === '' &&
-          draft.body.trim() === '' &&
-          draft.pinned !== true &&
-          draft.color === 'yellow';
-        if (blankNew) {
+        if (isBlankNewDraft(draft)) {
+          forgetDraft(draft.id);
+          noteVersionRef.current.delete(draft.id);
           setNotes(list => (list ? list.filter(note => note.id !== draft.id) : list));
-          if (hadChanges) {
-            tombstonesRef.current.add(draft.id);
-            enqueueWrite(async () => {
-              try {
-                await request('/notes/delete', { method: 'POST', body: JSON.stringify({ id: draft.id }) });
-              } catch {
-                /* this is an idempotent cleanup of an empty draft */
-              } finally {
-                tombstonesRef.current.delete(draft.id);
-              }
-            });
-          }
+          tombstonesRef.current.add(draft.id);
+          enqueueWrite(async () => {
+            try {
+              await request('/notes/delete', { method: 'POST', body: JSON.stringify({ id: draft.id }) });
+            } catch {
+              /* this is an idempotent cleanup of an empty draft */
+            } finally {
+              tombstonesRef.current.delete(draft.id);
+            }
+          });
           return;
         }
-        if (hadChanges || draft.saved !== true) {
+        if (draft.saved !== true) {
+          rememberDraft(draft);
           enqueueRef.current.enqueueSave({ ...draft }, version);
         }
       }
@@ -1890,9 +2015,10 @@ window.__ModuleLoader__.load({
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
         }
-        changedRef.current = true;
+        const version = ensureNoteVersion(draft.id);
+        if (draft.saved !== true) rememberDraft(draft);
         setSaveStatus('dirty');
-        enqueueRef.current.enqueueSave({ ...draft }, editVersionRef.current);
+        enqueueRef.current.enqueueSave({ ...draft }, version);
       }
 
       function deleteCurrentNote() {
@@ -1906,14 +2032,14 @@ window.__ModuleLoader__.load({
         const id = draft.id;
         tombstonesRef.current.add(id);
         draftRef.current = null;
-        editVersionRef.current = 0;
-        changedRef.current = false;
         setEditor(null);
         setSaveStatus('idle');
         setNotes(list => (list ? list.filter(note => note.id !== id) : list));
         enqueueWrite(async () => {
           try {
             await request('/notes/delete', { method: 'POST', body: JSON.stringify({ id }) });
+            forgetDraft(id);
+            noteVersionRef.current.delete(id);
             tombstonesRef.current.delete(id);
             showToast('toast.deleted');
           } catch (error) {
@@ -1933,14 +2059,31 @@ window.__ModuleLoader__.load({
           saveTimerRef.current = null;
         }
         const draft = draftRef.current;
-        if (draft && changedRef.current) {
-          enqueueRef.current.enqueueSave({ ...draft }, editVersionRef.current);
+        if (!draft) return;
+        if (isBlankNewDraft(draft)) {
+          forgetDraft(draft.id);
+          noteVersionRef.current.delete(draft.id);
+          tombstonesRef.current.add(draft.id);
+          enqueueWrite(async () => {
+            try {
+              await request('/notes/delete', { method: 'POST', body: JSON.stringify({ id: draft.id }) });
+            } catch {
+              /* this is an idempotent cleanup of an empty draft */
+            } finally {
+              tombstonesRef.current.delete(draft.id);
+            }
+          });
+          return;
+        }
+        if (draft.saved !== true) {
+          const version = ensureNoteVersion(draft.id);
+          rememberDraft(draft);
+          enqueueRef.current.enqueueSave({ ...draft }, version);
         }
       };
 
       const visible = useMemo(() => visibleNotes(notes || [], query, colorFilter), [notes, query, colorFilter]);
       const total = notes ? notes.length : 0;
-      const hasFilters = query.trim() !== '' || colorFilter !== 'all';
       const clearFilters = () => {
         setQuery('');
         setColorFilter('all');
@@ -2020,6 +2163,7 @@ window.__ModuleLoader__.load({
               paper: editorPaper,
               t,
               status: saveStatus,
+              returnFocus: returnFocusRef.current,
               onClose: closeEditor,
               onChange: updateDraft,
               onRetry: retrySave,
@@ -2078,6 +2222,7 @@ window.__ModuleLoader__.load({
         COLOR_ORDER,
         PAPER,
         paperOf,
+        isBlankNewDraft,
         zh,
         en,
         tr,

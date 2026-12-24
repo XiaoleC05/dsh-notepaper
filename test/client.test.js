@@ -214,8 +214,9 @@ test('formats relative times and save states in both languages', async () => {
   assert.equal(formatRelativeTime(new Date(now - 5 * 60 * 1000).toISOString(), en, now), '5 min ago');
   assert.equal(formatRelativeTime(new Date(now - 30 * 60 * 60 * 1000).toISOString(), en, now), 'yesterday');
 
-  assert.deepEqual(saveStateMeta({ saved: false }, 'idle', zh), { key: 'idle', label: '新便签' });
-  assert.deepEqual(saveStateMeta({ saved: true }, 'idle', zh), { key: 'saved', label: '已保存' });
+  assert.deepEqual(saveStateMeta({ saved: false, isNew: true }, 'idle', zh), { key: 'idle', label: '新便签' });
+  assert.deepEqual(saveStateMeta({ saved: false, isNew: false }, 'idle', zh), { key: 'unsaved', label: '未保存' });
+  assert.deepEqual(saveStateMeta({ saved: true, isNew: false }, 'idle', zh), { key: 'saved', label: '已保存' });
   assert.deepEqual(saveStateMeta({ saved: true }, 'saved', zh), { key: 'saved', label: '已保存' });
   assert.deepEqual(saveStateMeta({ saved: true }, 'dirty', zh), { key: 'dirty', label: '有未保存更改' });
   assert.deepEqual(saveStateMeta({ saved: true }, 'saving', zh), { key: 'saving', label: '保存中…' });
@@ -236,6 +237,7 @@ test('normalizes server notes and localizes API errors', async () => {
   assert.equal(note.color, 'yellow');
   assert.equal(note.pinned, false);
   assert.equal(note.saved, true);
+  assert.equal(note.isNew, false);
   assert.equal(typeof note.createdAt, 'string');
   assert.equal(normalizeServerNote({ id: 'n2', color: '__proto__' }).color, 'yellow');
 
@@ -245,4 +247,23 @@ test('normalizes server notes and localizes API errors', async () => {
   assert.equal(errorText(null, zh), '请求失败。');
   assert.equal(tr('显示 {shown} / {total}', { shown: 2, total: 5 }), '显示 2 / 5');
   assert.equal(tr('{missing} {present}', { present: 'ok' }), '{missing} ok');
+});
+
+test('only discards blank, default-colored, unpinned new drafts', async () => {
+  const { plugin } = await loadPlugin();
+  const { isBlankNewDraft } = plugin.__test;
+  const base = {
+    isNew: true,
+    title: '',
+    body: '',
+    color: 'yellow',
+    pinned: false,
+  };
+  assert.equal(isBlankNewDraft(base), true);
+  assert.equal(isBlankNewDraft({ ...base, title: '   ' }), true);
+  assert.equal(isBlankNewDraft({ ...base, isNew: false }), false);
+  assert.equal(isBlankNewDraft({ ...base, title: 'Hi' }), false);
+  assert.equal(isBlankNewDraft({ ...base, body: 'Body' }), false);
+  assert.equal(isBlankNewDraft({ ...base, color: 'rose' }), false);
+  assert.equal(isBlankNewDraft({ ...base, pinned: true }), false);
 });
