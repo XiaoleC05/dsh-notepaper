@@ -9,7 +9,7 @@ const read = file => readFile(resolve(root, file), 'utf8');
 test('manifest and bundle metadata point at the right files', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-notepaper');
-  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(manifest.version, '0.4.0-alpha.2');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.main, './index.js');
   assert.equal(manifest.license, 'MIT');
@@ -24,7 +24,7 @@ test('manifest and bundle metadata point at the right files', async () => {
     '@deepseek-ai/dsh-client-ui-sidebar',
   ]);
   assert.equal(manifest.engines.node, '>=22');
-  assert.equal(manifest.engines.dsh, '^0.3.0-rc.3');
+  assert.equal(manifest.engines.dsh, '^0.4.0-alpha.2');
   assert.equal(manifest.exports['.'], './index.js');
   assert.equal(manifest.exports['./client'], './client.js');
   assert.equal(manifest.exports['./icon'], './icon.svg');

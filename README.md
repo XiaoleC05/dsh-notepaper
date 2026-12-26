@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml/badge.svg)](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5645d4.svg)](LICENSE)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.3-0a1530)
+![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--alpha.2-0a1530)
 
 ## 界面预览
 
@@ -31,7 +31,7 @@
 
 ## 安装
 
-适用 DSH `^0.3.0-rc.3`（已在 `0.3.0-rc.5` 上验证），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。
+适用 DSH `^0.4.0-alpha.2`（目标基线；此前版本在 `0.3.0-rc.5` 上验证，alpha.2 已完成仓库内检查、实机待验证），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。
 
 ### 从 GitHub Release 安装（推荐）
 
@@ -72,7 +72,7 @@ npm test
 
 ## 兼容性
 
-- DSH `0.3.0-rc.5` 已测试；`manifest.engines.dsh` 声明为 `^0.3.0-rc.3`。
+- 目标基线 DSH `0.4.0-alpha.2`；`manifest.engines.dsh` 声明为 `^0.4.0-alpha.2`。此前版本已在 DSH `0.3.0-rc.5` 上测试；alpha.2 实机尚待验证，本轮通过 `npm run check`、`npm test` 与 `npm pack --dry-run`。
 - 使用 DSH 的 `sidebar.panellist` 与 `main` 插槽注册界面；入口不依赖 Workbench 的 presence 事件，因此 Workbench 启用时仍会注册。DSH 允许用户通过侧栏的 More 菜单取消固定或隐藏面板；如果当前会话列表把侧栏导航滚出了视口，请先把侧栏滚到顶部，在 工作台 / dsh-market 之后、技能库之前找到「便签」。
 - 浏览器端模块 id 与包名一致，均为 `dsh-notepaper`。
 - 依赖的宿主服务：`webServer`（HTTP API）与 `locale`（界面语言）。

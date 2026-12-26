@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0-alpha.2] - 2026-12-26
+
+### Changed
+
+- 版本对齐官方 DSH 0.4.0-alpha.2：根包版本由 0.1.0 改为 0.4.0-alpha.2，`manifest.engines.dsh` 改为 `^0.4.0-alpha.2`；README 徽章与兼容说明同步，保留 0.3.0-rc.5 的历史验证记录。
+- 核对 alpha.1/alpha.2 升级指南：便签未命中破坏性 API，保留现有宿主/客户端行为与 GitHub Actions CI。
+- manifest 测试改用精确版本断言并同步 engines 期望。
+
 ## [0.1.0] - 2026-12-24
 
 ### Added
