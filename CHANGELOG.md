@@ -1,12 +1,13 @@
 # Changelog
 
-## [0.4.0-alpha.2] - 2026-12-26
+## [0.1.1] - 2026-12-26
 
 ### Changed
 
-- 版本对齐官方 DSH 0.4.0-alpha.2：根包版本由 0.1.0 改为 0.4.0-alpha.2，`manifest.engines.dsh` 改为 `^0.4.0-alpha.2`；README 徽章与兼容说明同步，保留 0.3.0-rc.5 的历史验证记录。
-- 核对 alpha.1/alpha.2 升级指南：便签未命中破坏性 API，保留现有宿主/客户端行为与 GitHub Actions CI。
-- manifest 测试改用精确版本断言并同步 engines 期望。
+- 纠正适配基线：从误发的 DSH 0.4.0-alpha.2 回到 DSH 0.3.0-rc.5，包版本由 0.1.0 递增为 0.1.1，`manifest.engines.dsh` 改为 `^0.3.0-rc.5`；README 的 DSH 徽章、安装适用声明与兼容性说明同步为 rc.5。
+- 以恢复的原 rc.5 实现为基线，保留 0.1.0 的全部功能与现有宿主/客户端行为，GitHub Actions CI 不变。
+- 误发的 alpha2 版本（版本号 0.4.0-alpha.2）仅作为历史记录，不适用于当前基线，也不再是升级目标；SemVer 上 0.1.1 高于 0.1.0；实际原地替换与旧版本保留行为未在本轮验证，安装前请备份。
+- manifest 测试改用精确版本断言（0.1.1）并同步 `engines.dsh` 期望。
 
 ## [0.1.0] - 2026-12-24
 

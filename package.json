@@ -1,6 +1,6 @@
 {
   "name": "dsh-notepaper",
-  "version": "0.4.0-alpha.2",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "侧边栏便签：在 DSH 中随手记录、着色、置顶和搜索保存在本机的便签。",
@@ -50,7 +50,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": "^0.4.0-alpha.2"
+    "dsh": "^0.3.0-rc.5"
   },
   "dsh": {
     "manifestVersion": 1,
