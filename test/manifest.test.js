@@ -9,7 +9,7 @@ const read = file => readFile(resolve(root, file), 'utf8');
 test('manifest and bundle metadata point at the right files', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-notepaper');
-  assert.equal(manifest.version, '0.1.1');
+  assert.equal(manifest.version, '0.2.0');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.main, './index.js');
   assert.equal(manifest.license, 'MIT');
@@ -24,7 +24,7 @@ test('manifest and bundle metadata point at the right files', async () => {
     '@deepseek-ai/dsh-client-ui-sidebar',
   ]);
   assert.equal(manifest.engines.node, '>=22');
-  assert.equal(manifest.engines.dsh, '^0.3.0-rc.5');
+  assert.equal(manifest.engines.dsh, '^0.4.0-rc.1');
   assert.equal(manifest.exports['.'], './index.js');
   assert.equal(manifest.exports['./client'], './client.js');
   assert.equal(manifest.exports['./icon'], './icon.svg');
@@ -70,5 +70,22 @@ test('locale metadata, icon and documentation exist', async () => {
   ]) {
     const content = await read(file);
     assert.ok(content.length > 0, file);
+  }
+});
+
+test('docs and manifest agree on the DSH 0.4.0-rc.1 baseline', async () => {
+  const manifest = JSON.parse(await read('package.json'));
+  const readme = await read('README.md');
+  const changelog = await read('CHANGELOG.md');
+  assert.equal(manifest.engines.dsh, '^0.4.0-rc.1');
+  assert.ok(readme.includes('%5E0.4.0--rc.1-0a1530'), 'README DSH badge reflects ^0.4.0-rc.1');
+  assert.ok(readme.includes('`^0.4.0-rc.1`'), 'README states the compatible engine range');
+  assert.ok(readme.includes('0.4.0-rc.1'), 'README states the tested DSH baseline');
+  assert.ok(readme.includes('未验证'), 'README discloses what was not verified');
+  assert.ok(readme.includes('v0.1.1'), 'README points DSH 0.3.x users at v0.1.1');
+  assert.ok(changelog.includes(`## [${manifest.version}]`), 'CHANGELOG has an entry for the current version');
+  assert.ok(changelog.includes('^0.4.0-rc.1'), 'CHANGELOG records the engine range');
+  for (const historical of ['## [0.1.1]', '## [0.1.0]', '0.4.0-alpha.2']) {
+    assert.ok(changelog.includes(historical), `CHANGELOG keeps the ${historical} record`);
   }
 });

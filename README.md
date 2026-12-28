@@ -4,15 +4,17 @@
 
 在 DSH 侧边栏里放一叠便签：随手记录、着色、置顶和搜索，自动保存到本机。
 
+> 当前版本 `0.2.0`，兼容 DSH `0.4.0-rc.1`（`engines.dsh: ^0.4.0-rc.1`，同时接受正式 `0.4.0` 与后续 `0.4.x`）；DSH `0.3.0-rc.5` 请继续使用已发布的 `v0.1.1`。
+
 [![CI](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml/badge.svg)](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5645d4.svg)](LICENSE)
-![DSH](https://img.shields.io/badge/DSH-%5E0.3.0--rc.5-0a1530)
+![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-0a1530)
 
 ## 界面预览
 
 ![便签桌面界面预览](docs/preview.png)
 
-> 上图由本地测试台（真实 Chrome + 真实客户端代码 + 真实宿主 API）渲染，用于检查布局与交互；不是 DSH 桌面窗口的截图。DSH 中的侧边栏入口与主面板注册另由真实运行实例验证。
+> 上图由本地测试台（真实 Chrome + 真实客户端代码 + 真实宿主 API）在 0.1.0 时期渲染，用于检查布局与交互；不是 DSH 桌面窗口的截图。0.2.0 未重新生成界面截图，也未在真实 DSH 桌面/浏览器窗口中做客户端 UI 点验（见「兼容性」）。
 
 ## 功能
 
@@ -31,7 +33,7 @@
 
 ## 安装
 
-适用 DSH `^0.3.0-rc.5`（已在 `0.3.0-rc.5` 上验证），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。
+适用 DSH `^0.4.0-rc.1`（目标基线 `0.4.0-rc.1`，同时接受正式 `0.4.0` 及后续 `0.4.x`；已在 `0.4.0-rc.1` 上完成宿主侧真实集成验证与模块/主题契约核对，见下文「兼容性」），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。仍在使用 DSH `0.3.0-rc.5` 的用户请安装已发布的 `v0.1.1`。
 
 ### 从 GitHub Release 安装（推荐）
 
@@ -39,6 +41,8 @@
 2. 在 DSH 中打开「插件 → 添加插件」，选择该 `.tgz` 文件并按界面提示安装。
 3. 在插件列表里启用 **便签**（Notepaper）。
 4. 刷新页面后，左侧边栏的面板列表会出现「便签」图标。
+
+当前版本 `0.2.0` 对应 Release tag `v0.2.0` 与资产 `dsh-notepaper-0.2.0.tgz`。
 
 ### 从源码安装（开发时）
 
@@ -72,7 +76,10 @@ npm test
 
 ## 兼容性
 
-- DSH `0.3.0-rc.5` 已测试；`manifest.engines.dsh` 声明为 `^0.3.0-rc.5`。
+- 目标基线为 DSH `0.4.0-rc.1`：`manifest.engines.dsh` 声明为 `^0.4.0-rc.1`，同时接受 `0.4.0-rc.1`、正式 `0.4.0` 及后续 `0.4.x`；`engines.node` 保持 `>=22`。DSH `0.3.0-rc.5` 基线版本请继续使用已发布的 `v0.1.1`。此前误发的 `0.4.0-alpha.2` 仅保留为历史记录，不适用于 `0.4.0-rc.1`，也不再是升级目标。
+- `0.2.0` 兼容性依据（真实核对 DSH `0.4.0-rc.1` 源码与安装包模块）：宿主 `webServer.register({ kind: 'prefix', path, auth: 'required', handler })`、三参 handler 与 `peer.principal?.kind === 'owner'`、`ctx.effect(register, 'notepaper: API')` 均保持不变；客户端 `window.__ModuleLoader__.load({ id, factory })`、`{ inject: ['slots', 'locale'], apply }`、`main` / `sidebar.panellist` 插槽及注册字段、`{ size, active }` 图标签名与 `locale.register/bind` 均保持不变；用到的 15 个 `--dsw-alias-*` 变量及 `--dsw-elevation-prominent`、`--dsh-frame-*` 在 0.4.0-rc.1 样式中仍有定义，未使用已退役变量；`DSH_HOME` 与 `<DSH_HOME>/storages/notepaper/notes.json` 存储路径不变。因此 `index.js`、`src/host/*`、`client.js`、`cordis.patch.yml` 无运行时改动。
+- 已验证：`npm run check`、`npm test`（Node 22）；安装版 `@deepseek-ai/dsh-app-boot` 的 `evaluatePluginCompatibility` 判定 `0.2.0` 兼容 `0.4.0-rc.1` / `0.4.0` / `0.4.1` / `0.4.0-rc.2`，不兼容 `0.3.0-rc.5` / `0.5.0`；以安装版 DSH `0.4.0-rc.1` 的真实 Cordis 与 `dsh-host-webserver`（由 `webserver/authorize` 提供 principal）加载本插件的宿主集成：`/notepaper/api/health`、`/notepaper/api/state` 返回符合预期，匿名 401、guest 403、owner 200，POST 保存写入临时 `DSH_HOME` 下的 `storages/notepaper/notes.json` 并可读回，跨源 POST 403，dispose 后路由 404。
+- 未验证：真实 DSH 桌面/浏览器窗口中的客户端 UI 加载、渲染与交互点验（浏览器内 `window.__ModuleLoader__` 实际执行与 React 渲染）；本轮客户端侧完成了 0.4.0-rc.1 源码/主题契约核对与离线客户端注册单测，真实 profile 的安装与桌面界面点验不在本仓库自动化测试范围内。
 - 使用 DSH 的 `sidebar.panellist` 与 `main` 插槽注册界面；入口不依赖 Workbench 的 presence 事件，因此 Workbench 启用时仍会注册。DSH 允许用户通过侧栏的 More 菜单取消固定或隐藏面板；如果当前会话列表把侧栏导航滚出了视口，请先把侧栏滚到顶部，在 工作台 / dsh-market 之后、技能库之前找到「便签」。
 - 浏览器端模块 id 与包名一致，均为 `dsh-notepaper`。
 - 依赖的宿主服务：`webServer`（HTTP API）与 `locale`（界面语言）。
@@ -100,7 +107,7 @@ POST 请求要求 `Content-Type: application/json` 且通过同源校验。更�
 
 ```powershell
 npm run check   # 检查全部 JS 语法与 JSON 是否合法
-npm test        # 存储、HTTP API、客户端注册/纯函数、插件清单测试
+npm test        # 存储、HTTP API、客户端注册/纯函数、插件清单，以及 0.4.0-rc.1 契约回归（文档/清单一致性与主题 token 白名单）
 npm pack --dry-run
 ```
 
