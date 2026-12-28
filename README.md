@@ -1,20 +1,27 @@
 # dsh-notepaper
 
-> 侧边栏便签插件 · DeepSeek Harness (DSH) · 桌面便签
+> DeepSeek Harness (DSH) 侧边栏便签插件：随手记录、着色、置顶和搜索，自动保存到本机。
 
-在 DSH 侧边栏里放一叠便签：随手记录、着色、置顶和搜索，自动保存到本机。
-
-> 当前版本 `0.2.0`，兼容 DSH `0.4.0-rc.1`（`engines.dsh: ^0.4.0-rc.1`，同时接受正式 `0.4.0` 与后续 `0.4.x`）；DSH `0.3.0-rc.5` 请继续使用已发布的 `v0.1.1`。
-
-[![CI](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml/badge.svg)](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/ci.yml)
+[![repo-check](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/repo-check.yml/badge.svg)](https://github.com/XiaoleC05/dsh-notepaper/actions/workflows/repo-check.yml)
+![状态](https://img.shields.io/badge/status-%E7%BB%B4%E6%8A%A4%E4%B8%AD-blue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5645d4.svg)](LICENSE)
 ![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-0a1530)
 
-## 界面
+[快速开始](#快速开始) · [核心功能](#核心功能) · [项目结构](#项目结构) · [本地开发与验证](#本地开发与验证) · [许可](#许可)
 
-便签页有紧凑的标题、新建操作和本机保存说明。下方可搜索标题或正文、按颜色筛选，并查看最近编辑的便签。七种颜色随 DSH 的明暗主题调整。点按卡片可打开编辑器；保存失败可在原地重试，删除在编辑器内确认。
+![Notepaper 便签界面预览](docs/preview.png)
 
-## 功能
+---
+
+## 简介
+
+在 DSH 侧边栏里放一叠便签：随手记录灵感、待办和片段，便签自动保存到本机，无需任何配置。界面沿用 DSH Plugins 页面的标题层级、控件尺寸与主题材料，七种便签纸颜色随 DSH 的明暗主题调整，文案随 DSH 语言在简体中文 / English 之间切换。
+
+当前版本 `0.2.0`，兼容 DSH `0.4.0-rc.1`（`engines.dsh: ^0.4.0-rc.1`，同时接受正式 `0.4.0` 与后续 `0.4.x`）；DSH `0.3.0-rc.5` 请继续使用已发布的 `v0.1.1`。
+
+边界（非目标）：不提供设备间云同步与多标签页实时同步；正文以纯文本保存和展示，不支持 Markdown 渲染、附件、拖拽排序或撤销/重做；多个标签页同时编辑同一张便签时以最后写入为准，建议只在一个 DSH 窗口里编辑。
+
+## 核心功能
 
 - **侧边栏入口**：在 DSH 的侧栏面板列表中显示「便签」图标，点击即可打开便签桌面。
 - **便签编辑**：标题、正文、7 种便签纸颜色、置顶；650ms 防抖自动保存，并显示保存中、已保存、未保存和失败重试状态。
@@ -29,11 +36,16 @@
 
 界面设计说明见 [docs/DESIGN.md](docs/DESIGN.md)。
 
-## 安装
+## 快速开始
 
-适用 DSH `^0.4.0-rc.1`（目标基线 `0.4.0-rc.1`，同时接受正式 `0.4.0` 及后续 `0.4.x`；已在 `0.4.0-rc.1` 上完成宿主侧真实集成验证与模块/主题契约核对，见下文「兼容性」），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。仍在使用 DSH `0.3.0-rc.5` 的用户请安装已发布的 `v0.1.1`。
+### 前置条件
 
-### 从 GitHub Release 安装（推荐）
+- DSH `^0.4.0-rc.1`（目标基线 `0.4.0-rc.1`，同时接受正式 `0.4.0` 及后续 `0.4.x`；已在 `0.4.0-rc.1` 上完成宿主侧真实集成验证与模块/主题契约核对，见下文「兼容性与已知限制」），需要 DSH 的 Web/桌面界面及其 `webServer` 服务。
+- 仅从源码运行测试时需要 Node.js >= 22；插件本身无第三方运行时依赖。
+
+### 安装与运行
+
+#### 从 GitHub Release 安装（推荐）
 
 1. 打开本仓库的 [Releases](https://github.com/XiaoleC05/dsh-notepaper/releases)，下载最新的 `dsh-notepaper-<版本>.tgz`。
 2. 在 DSH 中打开「插件 → 添加插件」，选择该 `.tgz` 文件并按界面提示安装。
@@ -42,7 +54,7 @@
 
 当前版本 `0.2.0` 对应 Release tag `v0.2.0` 与资产 `dsh-notepaper-0.2.0.tgz`。
 
-### 从源码安装（开发时）
+#### 从源码安装（开发时）
 
 ```powershell
 git clone https://github.com/XiaoleC05/dsh-notepaper.git
@@ -54,7 +66,7 @@ npm test
 
 在启用了 HMR 的 profile 中，安装后会热生效；如果 DSH 提示需要重启，按界面提示处理。
 
-## 使用
+### 日常使用
 
 1. 点击侧边栏的「便签」图标。
 2. 点击 **新建便签**，或点击任意一张便签。
@@ -72,7 +84,7 @@ npm test
 
 保存失败时，未保存的改动还会暂存在浏览器的 `notepaper:unsaved:v1` 草稿缓存中；下次加载会以「未保存」标记合并到列表，保存成功后自动清除。这个缓存与便签 JSON 文件都只存在本机。
 
-## 兼容性
+## 兼容性与已知限制
 
 - 目标基线为 DSH `0.4.0-rc.1`：`manifest.engines.dsh` 声明为 `^0.4.0-rc.1`，同时接受 `0.4.0-rc.1`、正式 `0.4.0` 及后续 `0.4.x`；`engines.node` 保持 `>=22`。DSH `0.3.0-rc.5` 基线版本请继续使用已发布的 `v0.1.1`。此前误发的 `0.4.0-alpha.2` 仅保留为历史记录，不适用于 `0.4.0-rc.1`，也不再是升级目标。
 - 此次界面调整保留发布版的宿主路由、HTTP 请求格式、访问控制、存储位置和插件清单。客户端继续通过 `window.__ModuleLoader__.load` 加载，复用 DSH 平台提供的 React、React DOM 和 UI primitives，并使用 `shell.overlay` 显示跨面板通知。
@@ -81,7 +93,7 @@ npm test
 - 浏览器端模块 id 与包名一致，均为 `dsh-notepaper`。
 - 依赖的宿主服务：`webServer`（HTTP API）与 `locale`（界面语言）。
 
-### 已知限制
+已知限制：
 
 - 便签只保存在当前 DSH home 的本地 JSON 文件中；不提供设备间云同步，也没有多标签页实时同步。
 - 多个标签页同时编辑同一张便签时，以最后写入为准，可能互相覆盖；建议只在一个 DSH 窗口里编辑。
@@ -100,17 +112,9 @@ npm test
 
 POST 请求要求 `Content-Type: application/json` 且通过同源校验。更新时未提供的字段会保留；`createdAt`、`updatedAt` 始终由宿主生成。单条标题最多 160 字符、正文最多 20000 字符，最多 1000 条便签。
 
-## 开发
+## 项目结构
 
-```powershell
-npm run check   # 检查全部 JS 语法与 JSON 是否合法
-npm test        # 存储、HTTP API、客户端注册/纯函数、插件清单，以及 0.4.0-rc.1 契约回归（文档/清单一致性与主题 token 白名单）
-npm pack --dry-run
-```
-
-仓库结构：
-
-| 路径 | 说明 |
+| 路径 | 职责说明 |
 |---|---|
 | `index.js` | DSH 宿主入口，挂载 `/notepaper/api` |
 | `client.js` | 浏览器模块：侧边栏图标、便签桌面、编辑器与样式 |
@@ -120,12 +124,28 @@ npm pack --dry-run
 | `locale/` | 插件列表使用的标题与描述 |
 | `test/` | Node 内置测试运行器的测试 |
 | `docs/DESIGN.md` | 设计来源与令牌说明 |
+| `docs/ruleset-main.json` | main 分支治理规则（禁删除/禁强推/要求 PR/必需检查 repo-check） |
+| `.github/workflows/repo-check.yml` | 仓库基线与自动验证门禁 |
+
+## 本地开发与验证
+
+```powershell
+npm run check   # 检查全部 JS 语法与 JSON 是否合法
+npm test        # 存储、HTTP API、客户端注册/纯函数、插件清单，以及 0.4.0-rc.1 契约回归（文档/清单一致性与主题 token 白名单）
+npm pack --dry-run
+```
 
 无需 `npm install` 即可运行测试，因为项目没有第三方运行时依赖。
 
 ## 设计说明
 
 界面沿用 DSH Plugins 页面的标题层级、控件尺寸和主题材料。七色便签由 DSH 色阶和主题卡片底色派生。[设计说明](docs/DESIGN.md)记录了使用的令牌、交互与明暗两套对比度。
+
+## 文档与反馈
+
+- 当前状态：维护中（最新发布 `v0.2.0`，见 [Releases](https://github.com/XiaoleC05/dsh-notepaper/releases)）。
+- 详细文档：[docs/DESIGN.md](docs/DESIGN.md)（设计来源与令牌说明）、[CHANGELOG.md](CHANGELOG.md)。
+- 问题反馈：请通过 [GitHub Issues](https://github.com/XiaoleC05/dsh-notepaper/issues) 提交。
 
 ## 许可
 

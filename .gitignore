@@ -3,5 +3,24 @@ node_modules/
 *.log
 .tmp/
 .local/
-.DS_Store
 coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local AI instruction overrides (never commit)
+AGENTS.override.md
+CLAUDE.local.md
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
