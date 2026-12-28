@@ -10,11 +10,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-5645d4.svg)](LICENSE)
 ![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-0a1530)
 
-## 界面预览
+## 界面
 
-![便签桌面界面预览](docs/preview.png)
-
-> 上图由本地测试台（真实 Chrome + 真实客户端代码 + 真实宿主 API）在 0.1.0 时期渲染，用于检查布局与交互；不是 DSH 桌面窗口的截图。0.2.0 未重新生成界面截图，也未在真实 DSH 桌面/浏览器窗口中做客户端 UI 点验（见「兼容性」）。
+便签页有紧凑的标题、新建操作和本机保存说明。下方可搜索标题或正文、按颜色筛选，并查看最近编辑的便签。七种颜色随 DSH 的明暗主题调整。点按卡片可打开编辑器；保存失败可在原地重试，删除在编辑器内确认。
 
 ## 功能
 
@@ -25,8 +23,8 @@
 - **保存失败可恢复**：保存失败时卡片显示「未保存」，改动同时写入浏览器草稿缓存 `notepaper:unsaved:v1`；切换面板或刷新后会以「未保存」状态恢复，重试成功后自动清理。
 - **本地持久化**：保存在 `<DSH_HOME>/storages/notepaper/notes.json`，原子写入。整个文件无法解析时，会改名为 `notes.json.corrupt-<时间戳>-<随机>` 并从空桌面开始；仅个别条目无效或重复时，会保留合法便签，并用同样的备份保留原文件。
 - **认真对待隐私**：便签只在本机读写，不发送到任何网络位置；读取和修改接口仅允许工作区所有者调用，并校验同源 POST。
-- **双语文案**：界面随 DSH 语言在简体中文 / English 之间切换；外围界面跟随 DSH 的明暗主题，便签纸和头图使用固定的糖果色与深海军蓝。
-- **无第三方运行时依赖**：宿主只依赖 Node 内置模块，浏览器端只使用 DSH 注入的 React。
+- **双语文案**：界面随 DSH 语言在简体中文 / English 之间切换；便签和周围界面跟随 DSH 的明暗主题。
+- **无第三方运行时依赖**：宿主只依赖 Node 内置模块，浏览器端复用 DSH 内置的 React、React DOM 和界面组件。
 - **可访问性**：编辑器和删除确认提供焦点约束与焦点恢复，`Esc` 关闭，`⌘/Ctrl + Enter` 完成；支持 `prefers-reduced-motion`。
 
 界面设计说明见 [docs/DESIGN.md](docs/DESIGN.md)。
@@ -60,7 +58,7 @@ npm test
 
 1. 点击侧边栏的「便签」图标。
 2. 点击 **新建便签**，或点击任意一张便签。
-3. 输入标题和正文，选择颜色，需要时点击 **置顶**。右上角的保存状态会变为「已保存」。
+3. 输入标题和正文，选择颜色，需要时点击 **置顶**。编辑器底部显示「已保存」。
 4. 点击 **完成** 或按 `Esc` 关闭编辑器；也可以按 `⌘/Ctrl + Enter`。
 5. 删除便签时会出现一次内联确认，避免误删。
 
@@ -77,9 +75,8 @@ npm test
 ## 兼容性
 
 - 目标基线为 DSH `0.4.0-rc.1`：`manifest.engines.dsh` 声明为 `^0.4.0-rc.1`，同时接受 `0.4.0-rc.1`、正式 `0.4.0` 及后续 `0.4.x`；`engines.node` 保持 `>=22`。DSH `0.3.0-rc.5` 基线版本请继续使用已发布的 `v0.1.1`。此前误发的 `0.4.0-alpha.2` 仅保留为历史记录，不适用于 `0.4.0-rc.1`，也不再是升级目标。
-- `0.2.0` 兼容性依据（真实核对 DSH `0.4.0-rc.1` 源码与安装包模块）：宿主 `webServer.register({ kind: 'prefix', path, auth: 'required', handler })`、三参 handler 与 `peer.principal?.kind === 'owner'`、`ctx.effect(register, 'notepaper: API')` 均保持不变；客户端 `window.__ModuleLoader__.load({ id, factory })`、`{ inject: ['slots', 'locale'], apply }`、`main` / `sidebar.panellist` 插槽及注册字段、`{ size, active }` 图标签名与 `locale.register/bind` 均保持不变；用到的 15 个 `--dsw-alias-*` 变量及 `--dsw-elevation-prominent`、`--dsh-frame-*` 在 0.4.0-rc.1 样式中仍有定义，未使用已退役变量；`DSH_HOME` 与 `<DSH_HOME>/storages/notepaper/notes.json` 存储路径不变。因此 `index.js`、`src/host/*`、`client.js`、`cordis.patch.yml` 无运行时改动。
-- 已验证：`npm run check`、`npm test`（Node 22）；安装版 `@deepseek-ai/dsh-app-boot` 的 `evaluatePluginCompatibility` 判定 `0.2.0` 兼容 `0.4.0-rc.1` / `0.4.0` / `0.4.1` / `0.4.0-rc.2`，不兼容 `0.3.0-rc.5` / `0.5.0`；以安装版 DSH `0.4.0-rc.1` 的真实 Cordis 与 `dsh-host-webserver`（由 `webserver/authorize` 提供 principal）加载本插件的宿主集成：`/notepaper/api/health`、`/notepaper/api/state` 返回符合预期，匿名 401、guest 403、owner 200，POST 保存写入临时 `DSH_HOME` 下的 `storages/notepaper/notes.json` 并可读回，跨源 POST 403，dispose 后路由 404。
-- 未验证：真实 DSH 桌面/浏览器窗口中的客户端 UI 加载、渲染与交互点验（浏览器内 `window.__ModuleLoader__` 实际执行与 React 渲染）；本轮客户端侧完成了 0.4.0-rc.1 源码/主题契约核对与离线客户端注册单测，真实 profile 的安装与桌面界面点验不在本仓库自动化测试范围内。
+- 此次界面调整保留发布版的宿主路由、HTTP 请求格式、访问控制、存储位置和插件清单。客户端继续通过 `window.__ModuleLoader__.load` 加载，复用 DSH 平台提供的 React、React DOM 和 UI primitives，并使用 `shell.overlay` 显示跨面板通知。
+- 测试覆盖 0.4.0-rc.1 的客户端注册、主题令牌、插件清单及宿主 API 契约。发布版曾用安装版 DSH 的真实 Cordis 和 Web 服务验证匿名 401、访客 403、所有者读写和跨源 POST 拒绝。本仓库自动化测试未验证原生窗口边框，平台间的实际标题栏留白须在各平台桌面窗口中检查。
 - 使用 DSH 的 `sidebar.panellist` 与 `main` 插槽注册界面；入口不依赖 Workbench 的 presence 事件，因此 Workbench 启用时仍会注册。DSH 允许用户通过侧栏的 More 菜单取消固定或隐藏面板；如果当前会话列表把侧栏导航滚出了视口，请先把侧栏滚到顶部，在 工作台 / dsh-market 之后、技能库之前找到「便签」。
 - 浏览器端模块 id 与包名一致，均为 `dsh-notepaper`。
 - 依赖的宿主服务：`webServer`（HTTP API）与 `locale`（界面语言）。
@@ -128,7 +125,7 @@ npm pack --dry-run
 
 ## 设计说明
 
-界面参考 Notion 的设计语言：深海军蓝头图、紫色矩形主按钮、糖果色便签纸、8px 圆角按钮和 12px 圆角卡片。它只是一份设计灵感，不代表 Notion 官方规格、合作或背书；项目未使用 Notion 的商标、字体文件或图片素材。细节、令牌和已知差距见 [docs/DESIGN.md](docs/DESIGN.md)。
+界面沿用 DSH Plugins 页面的标题层级、控件尺寸和主题材料。七色便签由 DSH 色阶和主题卡片底色派生。[设计说明](docs/DESIGN.md)记录了使用的令牌、交互与明暗两套对比度。
 
 ## 许可
 

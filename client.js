@@ -2,8 +2,14 @@ window.__ModuleLoader__.load({
   id: 'dsh-notepaper',
   factory(require) {
     const React = require('react');
+    const { createPortal } = require('react-dom');
+    const {
+      Button, Tooltip, Toast, IconCheckOutlineRegular, IconChevronRightOutlineRegular,
+      IconCloseOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconPlusOutlineRegular,
+      IconSearchOutlineRegular, IconTrashOutlineRegular, IconWarningOutlineRegular,
+    } = require('@deepseek-ai/dsh-client-ui-primitives');
     const h = React.createElement;
-    const { useState, useEffect, useRef, useMemo } = React;
+    const { useState, useEffect, useLayoutEffect, useRef, useMemo, useSyncExternalStore } = React;
 
     const NS = 'notepaper';
     const PANEL_ID = 'notepaper';
@@ -13,25 +19,21 @@ window.__ModuleLoader__.load({
     const BODY_MAX = 20000;
     const COLOR_ORDER = ['yellow', 'peach', 'rose', 'mint', 'sky', 'lavender', 'cream'];
 
-    // Notion-inspired paper tints: always carry dark ink so notes stay legible on
-    // both the light and dark DSH canvases.
+    // The persisted color IDs are stable. Only their presentation follows the host palette.
     const PAPER = {
-      yellow: { fill: '#FEF7D6', edge: '#EBCB56', ink: '#37352F', muted: '#6B6656' },
-      peach: { fill: '#FFE8D4', edge: '#E9AE79', ink: '#37352F', muted: '#6B5A4B' },
-      rose: { fill: '#FDE0EC', edge: '#EE9ABF', ink: '#37352F', muted: '#6B5560' },
-      mint: { fill: '#D9F3E1', edge: '#86C99B', ink: '#37352F', muted: '#53675A' },
-      sky: { fill: '#DCECFA', edge: '#8EBEE6', ink: '#37352F', muted: '#536372' },
-      lavender: { fill: '#E6E0F5', edge: '#AC9AE0', ink: '#37352F', muted: '#5D556B' },
-      cream: { fill: '#F8F5E8', edge: '#D8C8A3', ink: '#37352F', muted: '#6B6454' },
+      yellow: 'var(--dsw-static-amber-500)',
+      peach: 'color-mix(in srgb, var(--dsw-static-amber-600), var(--dsw-static-red-400) 35%)',
+      rose: 'var(--dsw-static-red-400)',
+      mint: 'var(--dsw-static-green-500)',
+      sky: 'var(--dsw-static-blue-500)',
+      lavender: 'var(--dsw-static-violet-400)',
+      cream: 'color-mix(in srgb, var(--dsw-static-neutral-400), var(--dsw-static-amber-100) 42%)',
     };
 
     const zh = {
       'panel.label': '便签',
-      'page.eyebrow': '桌面便签',
-      'page.title': '把想法，贴在这里。',
-      'page.subtitle': '随手记下灵感、待办和片段，便签自动保存在本机 DSH 数据目录。',
       'page.new': '新建便签',
-      'page.heroMeta': '自动保存 · 仅存本机',
+      'page.storage': '自动保存到本机',
       'toolbar.searchLabel': '搜索便签',
       'toolbar.searchPlaceholder': '搜索标题或内容…',
       'toolbar.clearSearch': '清除搜索',
@@ -47,13 +49,12 @@ window.__ModuleLoader__.load({
       'color.cream': '奶油',
       'state.loading': '正在读取便签…',
       'state.loadErrorTitle': '无法读取便签',
-      'state.loadErrorBody': '请确认 dsh-notepaper 已启用，然后重试。',
+      'state.loadErrorBody': '请确认便签插件已启用，然后重试',
       'state.retry': '重试',
-      'empty.title': '桌面还是空的',
-      'empty.body': '写下第一张便签。它会自动保存在本机，下次打开仍在。',
-      'empty.cta': '写下第一张',
+      'empty.title': '暂无便签',
+      'empty.body': '新建便签，随手记录想法或待办',
       'empty.filterTitle': '没有匹配的便签',
-      'empty.filterBody': '试试别的关键词，或清除颜色筛选。',
+      'empty.filterBody': '试试其他关键词，或清除筛选',
       'empty.clear': '清除筛选',
       'note.untitled': '未命名便签',
       'note.emptyBody': '写点什么…',
@@ -74,13 +75,14 @@ window.__ModuleLoader__.load({
       'editor.titleLabel': '标题',
       'editor.bodyLabel': '正文',
       'editor.pin': '置顶',
-      'editor.unpin': '取消置顶',
       'editor.colorLabel': '便签颜色',
       'editor.close': '关闭',
       'editor.done': '完成',
       'editor.delete': '删除',
       'editor.deleteConfirmTitle': '删除这张便签？',
-      'editor.deleteConfirmBody': '删除后无法恢复。',
+      'editor.deleteConfirmBody': '删除后无法恢复',
+      'editor.deleting': '正在删除…',
+      'editor.deleteFailed': '删除失败，请重试',
       'editor.cancel': '取消',
       'editor.confirmDelete': '确认删除',
       'editor.saved': '已保存',
@@ -90,32 +92,28 @@ window.__ModuleLoader__.load({
       'editor.saveError': '保存失败',
       'editor.retry': '重试',
       'editor.unsaved': '未保存',
-      'toast.dismiss': '关闭通知',
+      'toast.dismiss': '关闭',
       'toast.deleted': '便签已删除',
-      'toast.deleteFailed': '删除失败：{message}',
-      'toast.saveFailed': '便签保存失败',
-      'error.forbidden': '仅工作区所有者可以使用便签。',
-      'error.network': '无法连接 DSH 服务。',
-      'error.note_limit': '便签数量已达上限。',
-      'error.invalid_note': '便签内容无效。',
-      'error.too_large': '便签内容过长。',
-      'error.unsupported_file': '请求格式不正确。',
-      'error.method_not_allowed': '请求方式不被支持。',
-      'error.not_found': '找不到便签接口。',
-      'error.internal_error': '服务器内部错误。',
-      'error.invalid_request': '请求无效。',
-      'error.invalid_response': 'DSH 返回了无法识别的内容。',
-      'error.request_failed': '请求失败。',
-      'error.fallback': '请求失败。',
+      'toast.saveFailed': '保存失败，草稿仍在便签列表中',
+      'error.forbidden': '仅工作区所有者可以使用便签',
+      'error.network': '无法连接 DSH 服务',
+      'error.note_limit': '便签数量已达上限',
+      'error.invalid_note': '便签内容无效',
+      'error.too_large': '便签内容过长',
+      'error.unsupported_file': '请求格式不正确',
+      'error.method_not_allowed': '请求方式不被支持',
+      'error.not_found': '找不到便签接口',
+      'error.internal_error': '服务器内部错误',
+      'error.invalid_request': '请求无效',
+      'error.invalid_response': 'DSH 返回了无法识别的内容',
+      'error.request_failed': '请求失败',
+      'error.fallback': '请求失败',
     };
 
     const en = {
       'panel.label': 'Notepaper',
-      'page.eyebrow': 'Desk notes',
-      'page.title': 'Pin your thoughts here.',
-      'page.subtitle': 'Capture ideas, to-dos, and fragments. Notes save automatically in the local DSH data directory.',
       'page.new': 'New note',
-      'page.heroMeta': 'Autosaved · stored locally',
+      'page.storage': 'Saved automatically on this device',
       'toolbar.searchLabel': 'Search notes',
       'toolbar.searchPlaceholder': 'Search titles and content…',
       'toolbar.clearSearch': 'Clear search',
@@ -131,13 +129,12 @@ window.__ModuleLoader__.load({
       'color.cream': 'Cream',
       'state.loading': 'Loading notes…',
       'state.loadErrorTitle': 'Couldn’t load notes',
-      'state.loadErrorBody': 'Make sure dsh-notepaper is enabled, then try again.',
+      'state.loadErrorBody': 'Make sure the Notepaper plugin is enabled, then try again.',
       'state.retry': 'Try again',
-      'empty.title': 'Your desk is clear',
-      'empty.body': 'Write your first note. It saves automatically on this machine and will be waiting next time.',
-      'empty.cta': 'Write the first note',
+      'empty.title': 'No notes yet',
+      'empty.body': 'Create a note to capture a thought or a to-do.',
       'empty.filterTitle': 'No notes match',
-      'empty.filterBody': 'Try another search, or clear the color filter.',
+      'empty.filterBody': 'Try another search or clear the filters.',
       'empty.clear': 'Clear filters',
       'note.untitled': 'Untitled note',
       'note.emptyBody': 'Add something…',
@@ -158,13 +155,14 @@ window.__ModuleLoader__.load({
       'editor.titleLabel': 'Title',
       'editor.bodyLabel': 'Note body',
       'editor.pin': 'Pin',
-      'editor.unpin': 'Unpin',
       'editor.colorLabel': 'Note color',
       'editor.close': 'Close',
       'editor.done': 'Done',
       'editor.delete': 'Delete',
       'editor.deleteConfirmTitle': 'Delete this note?',
       'editor.deleteConfirmBody': 'This can’t be undone.',
+      'editor.deleting': 'Deleting…',
+      'editor.deleteFailed': 'Couldn’t delete the note. Try again.',
       'editor.cancel': 'Cancel',
       'editor.confirmDelete': 'Delete note',
       'editor.saved': 'Saved',
@@ -174,10 +172,9 @@ window.__ModuleLoader__.load({
       'editor.saveError': 'Couldn’t save',
       'editor.retry': 'Retry',
       'editor.unsaved': 'Not saved',
-      'toast.dismiss': 'Dismiss notification',
+      'toast.dismiss': 'Dismiss',
       'toast.deleted': 'Note deleted',
-      'toast.deleteFailed': 'Couldn’t delete: {message}',
-      'toast.saveFailed': 'Couldn’t save the note',
+      'toast.saveFailed': 'Couldn’t save. Your draft is still in the notes list.',
       'error.forbidden': 'Only the workspace owner can use Notepaper.',
       'error.network': 'Couldn’t reach the DSH service.',
       'error.note_limit': 'The note limit has been reached.',
@@ -421,12 +418,7 @@ window.__ModuleLoader__.load({
     }
 
     function paperStyle(paper) {
-      return {
-        '--np-paper': paper.fill,
-        '--np-paper-edge': paper.edge,
-        '--np-ink': paper.ink,
-        '--np-muted': paper.muted,
-      };
+      return { '--np-accent': paper };
     }
 
     function paperOf(color) {
@@ -443,68 +435,27 @@ window.__ModuleLoader__.load({
       );
     }
 
-    const ICON_SHAPES = {
-      plus: [
-        ['path', { d: 'M12 5v14' }],
-        ['path', { d: 'M5 12h14' }],
-      ],
-      search: [
-        ['circle', { cx: 10.8, cy: 10.8, r: 6.6 }],
-        ['path', { d: 'm15.7 15.7 4.3 4.3' }],
-      ],
-      close: [
-        ['path', { d: 'M6 6l12 12' }],
-        ['path', { d: 'M18 6 6 18' }],
-      ],
-      pin: [
-        ['path', { d: 'M9.2 4.5h5.6l-.9 5.4 2.6 2.7v1.4H7.5v-1.4l2.6-2.7-.9-5.4Z' }],
-        ['path', { d: 'M12 14v5.5' }],
-      ],
-      trash: [
-        ['path', { d: 'M4.5 7h15' }],
-        ['path', { d: 'M9.2 7V4.8h5.6V7' }],
-        ['path', { d: 'M6.6 7l.9 12.2h9l.9-12.2' }],
-        ['path', { d: 'M10 11v5' }],
-        ['path', { d: 'M14 11v5' }],
-      ],
-      arrow: [
-        ['path', { d: 'M5 12h14' }],
-        ['path', { d: 'm13 6 6 6-6 6' }],
-      ],
-      check: [['path', { d: 'm5 12.5 4.5 4.5L19 7.5' }]],
-      alert: [
-        ['path', { d: 'M12 4.2 3.8 18.2h16.4L12 4.2Z' }],
-        ['path', { d: 'M12 9.5v4.6' }],
-        ['path', { d: 'M12 16.8v.2' }],
-      ],
-      refresh: [
-        ['path', { d: 'M20 11a8 8 0 1 0-2.2 6' }],
-        ['path', { d: 'M20 4.5V11h-6.4' }],
-      ],
-      info: [
-        ['circle', { cx: 12, cy: 12, r: 8.5 }],
-        ['path', { d: 'M12 10.5v5.5' }],
-        ['path', { d: 'M12 7.7v.2' }],
-      ],
+    const ICONS = {
+      plus: IconPlusOutlineRegular,
+      search: IconSearchOutlineRegular,
+      close: IconCloseOutlineRegular,
+      pin: IconPinOutlineRegular,
+      pinned: IconPinFillRegular,
+      trash: IconTrashOutlineRegular,
+      arrow: IconChevronRightOutlineRegular,
+      check: IconCheckOutlineRegular,
+      alert: IconWarningOutlineRegular,
     };
 
     function Icon({ name, size = 16 }) {
-      const shapes = ICON_SHAPES[name] || [];
-      return h(
-        'svg',
-        {
-          width: size,
-          height: size,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.8,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          'aria-hidden': true,
-          focusable: false,
-        },
-        shapes.map((shape, index) => h(shape[0], { key: index, ...shape[1] })),
+      return h(ICONS[name], { size, 'aria-hidden': true });
+    }
+
+    function IconButton({ label, name, size = 16, ...props }) {
+      return h(Tooltip, { label, side: 'bottom', portal: true, disabled: props.disabled },
+        h(Button, { size: 'sm', className: 'np-button np-iconButton', 'aria-label': label, ...props },
+          h(Icon, { name, size }),
+        ),
       );
     }
 
@@ -532,884 +483,379 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function HeroArt() {
-      return h(
-        'svg',
-        { className: 'np-heroArt', viewBox: '0 0 440 230', fill: 'none', 'aria-hidden': true, focusable: false },
-        h(
-          'g',
-          { stroke: 'rgba(214,182,246,0.34)', strokeWidth: 1.2, strokeLinecap: 'round' },
-          h('path', { d: 'M46 204C118 118 188 92 306 122' }),
-          h('path', { d: 'M214 238C286 186 340 132 470 116' }),
-          h('path', { d: 'M282 -10C310 48 362 80 452 82' }),
-          h('path', { d: 'M52 64C126 26 194 18 268 28' }),
-        ),
-        h('circle', { cx: 78, cy: 42, r: 6, fill: '#D6B6F6', opacity: 0.85 }),
-        h('circle', { cx: 420, cy: 188, r: 9, fill: '#2A9D99', opacity: 0.85 }),
-        h('circle', { cx: 372, cy: 24, r: 5, fill: '#FF64C8', opacity: 0.85 }),
-        h(
-          'g',
-          { transform: 'translate(240 50) rotate(-9)' },
-          h('rect', { x: 4, y: 6, width: 82, height: 82, rx: 11, fill: '#050B1C', fillOpacity: 0.35 }),
-          h('rect', { width: 82, height: 82, rx: 11, fill: '#F9E79F' }),
-          h('path', { d: 'M18 26h38M18 40h48M18 54h30', stroke: '#37352F', strokeWidth: 2.2, strokeLinecap: 'round', opacity: 0.35 }),
-        ),
-        h(
-          'g',
-          { transform: 'translate(326 46) rotate(8)' },
-          h('rect', { x: 4, y: 6, width: 68, height: 68, rx: 10, fill: '#050B1C', fillOpacity: 0.35 }),
-          h('rect', { width: 68, height: 68, rx: 10, fill: '#9FCFF5' }),
-          h('path', { d: 'M15 24h30M15 36h20', stroke: '#37352F', strokeWidth: 2.2, strokeLinecap: 'round', opacity: 0.32 }),
-        ),
-        h(
-          'g',
-          { transform: 'translate(280 98) rotate(-3)' },
-          h('rect', { x: 5, y: 8, width: 102, height: 102, rx: 13, fill: '#050B1C', fillOpacity: 0.4 }),
-          h('rect', { width: 102, height: 102, rx: 13, fill: '#FFE8D4' }),
-          h('path', { d: 'M19 31h55M19 48h64M19 65h42M19 82h28', stroke: '#37352F', strokeWidth: 2.4, strokeLinecap: 'round', opacity: 0.55 }),
-          h('rect', { x: 74, y: 70, width: 18, height: 18, rx: 4, fill: '#5645D4' }),
-        ),
-        h(
-          'g',
-          { transform: 'translate(384 116) rotate(12)' },
-          h('rect', { x: 2, y: 3, width: 32, height: 32, rx: 8, fill: '#050B1C', fillOpacity: 0.28 }),
-          h('rect', { width: 32, height: 32, rx: 8, fill: '#BFE7CB' }),
-        ),
-        h('path', { d: 'M206 24c.9 3.9 2.5 5.5 6.4 6.4-3.9.9-5.5 2.5-6.4 6.4-.9-3.9-2.5-5.5-6.4-6.4 3.9-.9 5.5-2.5 6.4-6.4Z', fill: '#D6B6F6' }),
-      );
-    }
-
-    function EmptyArt() {
-      return h(
-        'svg',
-        { className: 'np-emptyArt', viewBox: '0 0 200 140', fill: 'none', 'aria-hidden': true, focusable: false },
-        h('ellipse', { cx: 100, cy: 120, rx: 68, ry: 11, fill: 'currentColor', opacity: 0.08 }),
-        h(
-          'g',
-          { transform: 'translate(48 26) rotate(-8)' },
-          h('rect', { x: 3, y: 5, width: 66, height: 66, rx: 10, fill: '#050B1C', fillOpacity: 0.18 }),
-          h('rect', { width: 66, height: 66, rx: 10, fill: '#F9E79F' }),
-        ),
-        h(
-          'g',
-          { transform: 'translate(76 34) rotate(5)' },
-          h('rect', { x: 3, y: 5, width: 74, height: 74, rx: 11, fill: '#050B1C', fillOpacity: 0.2 }),
-          h('rect', { width: 74, height: 74, rx: 11, fill: '#FFE8D4' }),
-          h('path', { d: 'M15 24h42M15 38h46M15 52h30', stroke: '#37352F', strokeWidth: 2, strokeLinecap: 'round', opacity: 0.55 }),
-          h('rect', { x: 53, y: 52, width: 14, height: 14, rx: 4, fill: '#5645D4' }),
-        ),
-        h('rect', { x: 148, y: 28, width: 26, height: 26, rx: 7, fill: '#A7D7F2', transform: 'rotate(10 148 28)' }),
-        h('path', { d: 'M30 24c.7 3.1 2 4.4 5.1 5.1-3.1.7-4.4 2-5.1 5.1-.7-3.1-2-4.4-5.1-5.1 3.1-.7 4.4-2 5.1-5.1Z', fill: '#5645D4', opacity: 0.7 }),
-        h('circle', { cx: 168, cy: 94, r: 7, fill: '#FF64C8', opacity: 0.8 }),
-      );
-    }
-
     const CSS_TEXT = `
-.np-page, .np-page *, .np-page *::before, .np-page *::after { box-sizing: border-box; }
-.np-page {
-  position: relative;
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: var(--dsw-alias-bg-base);
+.np-page, .np-page *, .np-modalRoot, .np-modalRoot * { box-sizing: border-box; }
+.np-page, .np-modalRoot {
   color: var(--dsw-alias-label-primary);
-  font-family: "Notion Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  font: 400 13px/20px var(--dsw-font-family);
+  --np-paper-ink: var(--dsw-alias-label-primary);
+  --np-paper-muted: var(--dsw-alias-label-secondary);
+  --np-error-ink: color-mix(in srgb, var(--dsw-alias-state-error-primary), var(--np-paper-ink));
 }
-/* Inherit only the family in the reset: the shorthand would out-rank every
-   component's own font-size/weight rules because it also matches the element. */
-.np-page button, .np-page input, .np-page textarea { font-family: inherit; }
+.np-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--dsw-alias-bg-base);
+  container: notepaper / inline-size;
+}
+.np-pageInner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  --dsh-scrollbar-track-margin: 4px;
+}
+.np-header {
+  flex: none;
+  padding-block: calc(var(--dsh-frame-top-clearance, 0px) + 8px) 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+.np-column { width: min(100%, 960px); margin-inline: auto; padding-inline: 20px; }
+.np-headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+.np-heading { min-width: 0; overflow-wrap: anywhere; }
+.np-pageTitle, .np-dialogTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+.np-meta { margin: 0; color: var(--dsw-alias-label-secondary); }
+.np-page .np-button, .np-modalRoot .np-button {
+  flex: none;
+  font-family: inherit;
+  font-weight: 500;
+}
+.np-page .np-button, .np-modalRoot .np-button { font-size: 13px; line-height: 20px; }
+.np-button:active:enabled { background: var(--dsw-alias-interactive-bg-active); }
+.np-buttonPrimary:active:enabled {
+  background: color-mix(in srgb, var(--dsw-alias-button-primary-fill) 82%, var(--dsw-alias-label-primary-foreground));
+}
+.np-page button:focus-visible, .np-modalRoot button:focus-visible,
+.np-modalRoot input:focus-visible, .np-modalRoot textarea:focus-visible, .np-search:focus-within {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+.np-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block: 16px;
+}
+.np-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  flex: 1 1 180px;
+  min-width: 0;
+  padding-inline: 8px 3px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+}
+.np-search svg { flex: none; }
+.np-searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+}
+.np-searchInput::placeholder { color: var(--dsw-alias-label-secondary); opacity: 1; }
+.np-searchInput::-webkit-search-cancel-button { display: none; }
+.np-search > .np-iconButton { width: 28px; }
+.np-filters, .np-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.np-toolbarMeta { margin-inline-start: auto; white-space: nowrap; }
+
+.np-paper {
+  --np-paper-fill: color-mix(in srgb, var(--dsw-alias-settings-card-fill), var(--np-accent) 8%);
+  --np-paper-edge: color-mix(in srgb, var(--np-paper-ink), var(--np-accent) 62%);
+}
+.np-page .np-swatch, .np-modalRoot .np-swatch, .np-iconButton {
+  width: 28px;
+  padding: 0;
+}
+.np-page .np-swatch, .np-modalRoot .np-swatch {
+  border: 1px solid var(--np-paper-edge);
+  background: var(--np-paper-fill);
+  color: var(--np-paper-ink);
+}
+.np-filterAll[aria-pressed="true"], .np-pinButton[aria-pressed="true"] {
+  background: var(--dsw-alias-button-ghost-active-fill);
+}
+.np-filterAll svg { visibility: hidden; }
+.np-filterAll[aria-pressed="true"] svg { visibility: visible; }
+.np-content { display: flex; flex: 1 0 auto; flex-direction: column; padding-block-end: 24px; }
+.np-grid, .np-skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 244px), 1fr));
+  align-items: stretch;
+  gap: 12px;
+}
+.np-note, .np-skeletonCard {
+  min-width: 0;
+  min-height: 156px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+}
+.np-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--np-paper-fill);
+  color: var(--np-paper-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+.np-note:active { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--dsw-alias-interactive-bg-active) 60%, transparent); }
+.np-noteTop, .np-noteFoot, .np-noteTags, .np-noteOpen, .np-pinTag, .np-saveState {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.np-noteTop { min-height: 20px; justify-content: space-between; }
+.np-noteTags { flex-wrap: wrap; justify-content: flex-end; column-gap: 8px; }
+.np-noteGlyph { flex: none; width: 12px; height: 4px; border-radius: var(--dsw-radius-xs); background: var(--np-paper-edge); }
+.np-noteTitle, .np-noteBody {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.np-noteTitle { -webkit-line-clamp: 2; font-weight: 500; }
+.np-noteBody { -webkit-line-clamp: 5; white-space: pre-wrap; }
+.np-noteTags, .np-noteFoot, .np-placeholder { color: var(--np-paper-muted); }
+.np-noteFoot { justify-content: space-between; margin-block-start: auto; padding-block-start: 4px; }
+.np-noteOpen { flex: none; }
+.np-noteTime { min-width: 0; overflow-wrap: anywhere; }
+
+.np-empty, .np-error {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: auto;
+  padding: 24px 12px;
+  max-width: 42ch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.np-emptyTitle, .np-errorTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+.np-emptyBody, .np-errorBody { margin: 0 0 8px; color: var(--dsw-alias-label-secondary); }
+.np-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+.np-skeletonCard { display: grid; align-content: start; gap: 12px; }
+.np-skeletonLine {
+  display: block;
+  height: 12px;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-skeleton);
+}
+.np-skeletonLine--short { width: 38%; }
+.np-skeletonLine--medium { width: 64%; }
+.np-skeletonLine--long { width: 92%; }
 .np-srOnly {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
-  padding: 0;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
-  border: 0;
 }
-.np-pageInner {
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: calc(var(--dsh-frame-top-clearance, 0px) + 24px) clamp(18px, 3.6vw, 32px) 56px;
-}
-.np-hero {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: 200px;
-  overflow: hidden;
-  padding: clamp(24px, 3.2vw, 36px);
-  border-radius: 16px;
-  background: #0A1530;
-  color: #FFFFFF;
-  box-shadow: 0 18px 42px -30px rgba(10, 21, 48, 0.65);
-}
-.np-heroInner { position: relative; z-index: 1; width: 100%; max-width: 640px; }
-.np-heroEyebrow {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 0 0 10px;
-  color: #D6B6F6;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-}
-.np-heroMark {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 9px;
-  border-radius: 2px;
-  background: #F5D75E;
-  transform: rotate(-10deg);
-  box-shadow: 5px 4px 0 -2px #FF64C8;
-}
-.np-heroTitle {
-  margin: 0;
-  color: #FFFFFF;
-  font-size: clamp(27px, 3.3vw, 38px);
-  font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.025em;
-}
-.np-heroSub {
-  max-width: 510px;
-  margin: 10px 0 0;
-  color: rgba(255, 255, 255, 0.74);
-  font-size: 14px;
-  line-height: 1.65;
-}
-.np-heroActions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 14px; margin-top: 20px; }
-.np-heroMeta { color: rgba(255, 255, 255, 0.62); font-size: 12px; line-height: 1.5; }
-.np-heroArt {
-  position: absolute;
-  top: 50%;
-  right: -10px;
-  z-index: 0;
-  width: clamp(300px, 43%, 440px);
-  height: auto;
-  transform: translateY(-50%);
-  pointer-events: none;
-  user-select: none;
-}
-.np-btnPrimary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 42px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: #5645D4;
-  color: #FFFFFF;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(5, 11, 28, 0.28);
-  transition: background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
-}
-.np-btnPrimary:hover:not(:disabled) { background: #4534B3; }
-.np-btnPrimary:active:not(:disabled) { background: #3A2A99; transform: translateY(1px); }
-.np-btnPrimary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
-.np-btnPrimary:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, #5645D4); outline-offset: 3px; }
-.np-hero .np-btnPrimary:focus-visible { outline-color: #FFFFFF; }
-.np-btnSecondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 15px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-.np-btnSecondary:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.np-btnSecondary:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: 2px; }
-.np-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 20px; }
-.np-search { position: relative; flex: 1 1 260px; min-width: 0; max-width: 440px; }
-.np-searchInput {
-  width: 100%;
-  height: 40px;
-  padding: 0 38px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-size: 14px;
-  line-height: 20px;
-  outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-.np-searchInput::placeholder { color: var(--dsw-alias-label-tertiary); opacity: 0.9; }
-.np-searchInput:focus {
-  border-color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)) 14%, transparent);
-}
-.np-searchInput::-webkit-search-cancel-button { display: none; }
-.np-searchIcon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  display: inline-flex;
-  color: var(--dsw-alias-label-tertiary);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.np-searchClear {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  transform: translateY(-50%);
-}
-.np-searchClear:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
-.np-searchClear:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: 2px; }
-.np-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.np-filterAll {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-.np-filterAll:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); color: var(--dsw-alias-label-primary); }
-.np-filterAll[aria-pressed="true"] { border-color: transparent; background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); }
-.np-filterAll:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: 2px; }
-.np-swatch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #37352F;
-  cursor: pointer;
-  transition: transform 120ms ease, filter 120ms ease;
-}
-.np-swatch:hover { transform: translateY(-1px); filter: saturate(1.08); }
-.np-swatch[aria-pressed="true"] { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: 2px; }
-.np-swatch:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: 3px; }
-.np-toolbarMeta {
-  margin-left: auto;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.np-content { display: block; min-height: 240px; margin-top: 18px; }
-.np-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
-  align-items: stretch;
-}
-.np-note {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  min-height: 204px;
-  overflow: hidden;
-  padding: 20px 18px 15px;
-  border: 1px solid color-mix(in srgb, var(--np-paper-edge, #EBCB56) 55%, transparent);
-  border-radius: 12px;
-  background: var(--np-paper, #FEF7D6);
-  color: var(--np-ink, #37352F);
-  text-align: left;
-  cursor: pointer;
-  appearance: none;
-  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.05), 0 14px 24px -21px rgba(15, 15, 15, 0.42);
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-}
-.np-note::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: var(--np-paper-edge, #EBCB56);
-  opacity: 0.72;
-}
-.np-note:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--np-paper-edge, #EBCB56) 85%, transparent);
-  box-shadow: 0 2px 4px rgba(15, 15, 15, 0.06), 0 20px 32px -22px rgba(15, 15, 15, 0.52);
-}
-.np-note:active { transform: translateY(0); }
-.np-note:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: 3px; }
-.np-noteTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 22px; }
-.np-noteGlyph {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  background: var(--np-paper-edge, #EBCB56);
-  transform: rotate(-7deg);
-}
-.np-noteTags { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-.np-pinTag, .np-unsaved { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
-.np-pinTag { padding: 3px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.52); color: #5D5B54; }
-.np-unsaved { color: #6B4A00; }
-.np-noteTitle {
-  display: -webkit-box;
-  width: 100%;
-  overflow: hidden;
-  color: #26241F;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.np-noteBody {
-  display: -webkit-box;
-  width: 100%;
-  overflow: hidden;
-  color: #4D493F;
-  font-size: 13.5px;
-  line-height: 1.62;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-}
-.np-placeholder { color: var(--np-muted, #6B6656); opacity: 0.92; }
-.np-noteTitle.np-placeholder { font-weight: 600; }
-.np-noteBody.np-placeholder { font-style: italic; }
-.np-noteFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  margin-top: auto;
-  padding-top: 9px;
-  border-top: 1px solid rgba(55, 53, 47, 0.1);
-  color: #5D5B54;
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-.np-noteTime { white-space: nowrap; }
-.np-noteOpen { display: inline-flex; align-items: center; gap: 4px; color: #4B463D; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.np-noteOpen svg { transition: transform 160ms ease; }
-.np-note:hover .np-noteOpen svg { transform: translateX(2px); }
-.np-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(36px, 7vw, 64px) 24px;
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent);
-  text-align: center;
-}
-.np-emptyArt { width: 188px; height: auto; margin-bottom: 12px; color: var(--dsw-alias-label-primary); }
-.np-emptyIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 14px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
-  color: var(--dsw-alias-label-secondary);
-}
-.np-emptyTitle { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
-.np-emptyBody { max-width: 420px; margin: 8px 0 18px; color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.65; }
-.np-error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(38px, 7vw, 64px) 24px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
-  background: var(--dsw-alias-bg-layer-1);
-  text-align: center;
-}
-.np-errorIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 14px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
-  color: var(--dsw-alias-state-error-primary);
-}
-.np-errorTitle { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
-.np-errorBody { max-width: 420px; margin: 8px 0 18px; color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.65; }
-.np-skeletonGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
-}
-.np-skeletonCard {
-  min-height: 204px;
-  overflow: hidden;
-  padding: 22px 18px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1);
-}
-.np-skeletonLine {
-  display: block;
-  height: 12px;
-  margin-bottom: 13px;
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
-  animation: npShimmer 1.4s ease-in-out infinite;
-}
-.np-skeletonLine--short { width: 38%; }
-.np-skeletonLine--medium { width: 68%; }
-.np-skeletonLine--long { width: 88%; }
+
 .np-modalRoot {
   position: fixed;
   inset: 0;
-  z-index: 1100;
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(20px, var(--dsh-frame-overlay-top, 20px)) 20px;
+  padding: max(16px, var(--dsh-frame-overlay-top, 24px)) 16px;
+  padding-block-start: max(16px, var(--dsh-frame-overlay-top, 24px), calc(var(--dsh-frame-top-clearance, 0px) + 8px));
 }
 .np-modalMask {
   position: absolute;
-  inset: 0;
-  background: var(--dsw-alias-bg-mask-1, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent));
+  inset: var(--dsh-frame-chrome-top, 0px) 0 0;
+  background: var(--dsw-alias-bg-mask-1);
 }
 .np-editor {
   position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(720px, 100%);
-  min-height: 420px;
-  max-height: min(860px, 90vh);
-  overflow-y: auto;
-  padding: 18px 26px 20px;
-  border-radius: 16px;
-  background: var(--np-paper, #FEF7D6);
-  color: var(--np-ink, #37352F);
-  box-shadow: 0 28px 70px -16px rgba(0, 0, 0, 0.48), 0 8px 20px -8px rgba(0, 0, 0, 0.24);
-  outline: none;
-  transition: background-color 160ms ease;
-}
-.np-editorTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.np-pinButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border: 1px solid color-mix(in srgb, var(--np-ink, #37352F) 20%, transparent);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.36);
-  color: var(--np-ink, #37352F);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-.np-pinButton:hover { background: rgba(255, 255, 255, 0.58); }
-.np-pinButton[aria-pressed="true"] { background: rgba(255, 255, 255, 0.72); border-color: color-mix(in srgb, var(--np-ink, #37352F) 36%, transparent); }
-.np-iconButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
+  width: min(560px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  padding: 8px 8px 12px;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--np-ink, #37352F);
-  cursor: pointer;
-  transition: background-color 120ms ease;
+  border-radius: var(--dsw-radius-panel);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent);
 }
-.np-iconButton:hover { background: rgba(55, 53, 47, 0.1); }
-.np-editorTitle {
-  width: 100%;
-  margin: 14px 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--np-ink, #37352F);
-  font-size: clamp(22px, 2.6vw, 28px);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  outline: none;
+.np-editorScroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  --dsh-scrollbar-track-margin: 6px;
 }
-.np-editorTitle::placeholder, .np-editorBody::placeholder { color: var(--np-muted, #6B6656); opacity: 0.82; }
-.np-editorBody {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 220px;
-  max-height: 52vh;
-  margin: 10px 0 12px;
-  padding: 0;
-  overflow-y: auto;
-  border: 0;
-  background: transparent;
-  color: var(--np-ink, #37352F);
-  font-size: 15.5px;
-  line-height: 1.7;
-  resize: none;
-  outline: none;
-}
-.np-editorTitle:focus-visible, .np-editorBody:focus-visible {
-  border-radius: 6px;
-  outline: 2px solid rgba(58, 42, 153, 0.72);
-  outline-offset: 4px;
-}
-.np-confirm {
+.np-editorTop, .np-editorFoot, .np-editorActions, .np-confirmActions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  margin-top: 8px;
-  margin-bottom: 12px;
-  padding: 11px 13px;
-  border: 1px solid color-mix(in srgb, #B42318 26%, transparent);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.5);
-}
-.np-confirmText { min-width: 0; }
-.np-confirmTitle { margin: 0; color: #3B2A26; font-size: 13px; font-weight: 600; line-height: 1.45; }
-.np-confirmBody { margin: 2px 0 0; color: #5D5B54; font-size: 12px; line-height: 1.5; }
-.np-confirmActions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.np-btnGhostDark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid rgba(55, 53, 47, 0.24);
-  border-radius: 8px;
-  background: transparent;
-  color: #37352F;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.np-btnGhostDark:hover { background: rgba(55, 53, 47, 0.07); }
-.np-btnDanger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid #B42318;
-  border-radius: 8px;
-  background: #B42318;
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.np-btnDanger:hover { background: #912018; border-color: #912018; }
-.np-editorFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--np-ink, #37352F) 12%, transparent);
-}
-.np-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.np-editor .np-swatch[aria-pressed="true"] { outline-color: #26241F; }
-.np-editor .np-swatch:focus-visible { outline-color: #3A2A99; }
-.np-editorActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
-.np-saveWrap { display: inline-flex; align-items: center; gap: 6px; }
-.np-saveState {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #5D5B54;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.np-statusDot { flex: none; width: 7px; height: 7px; border-radius: 999px; background: #8B8579; }
-.np-saveState[data-status="saved"] .np-statusDot { background: #1F9D4B; }
-.np-saveState[data-status="saving"] .np-statusDot { background: #5645D4; animation: npPulse 1s ease-in-out infinite; }
-.np-saveState[data-status="dirty"] .np-statusDot { background: #C88300; }
-.np-saveState[data-status="unsaved"] .np-statusDot { background: #C88300; }
-.np-saveState[data-status="error"] .np-statusDot { background: #B42318; }
-.np-saveState[data-status="error"] { color: #8A2618; }
-.np-statusRetry {
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #7A2E22;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.np-editorDelete {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #6F3A30;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.np-editorDelete:hover { background: rgba(180, 35, 24, 0.1); color: #7A2418; }
-.np-btnDark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  padding: 0 17px;
-  border: 1px solid #1A1A1A;
-  border-radius: 8px;
-  background: #1A1A1A;
-  color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.np-btnDark:hover { background: #000000; }
-.np-pinButton:focus-visible,
-.np-iconButton:focus-visible,
-.np-editorDelete:focus-visible,
-.np-btnGhostDark:focus-visible,
-.np-btnDark:focus-visible,
-.np-btnDanger:focus-visible,
-.np-statusRetry:focus-visible {
-  outline: 2px solid #3A2A99;
-  outline-offset: 2px;
-}
-.np-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 26px;
-  z-index: 1300;
-  display: flex;
-  align-items: center;
   gap: 8px;
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 10px 12px 10px 14px;
-  border-radius: 10px;
-  background: var(--dsw-alias-toast-bg, #1F1F1F);
-  color: var(--dsw-alias-toast-label, #FFFFFF);
-  box-shadow: var(--dsw-elevation-prominent, 0 12px 30px rgba(0, 0, 0, 0.25));
-  font-size: 13px;
-  line-height: 1.45;
-  transform: translateX(-50%);
-  animation: npToastIn 160ms ease-out;
 }
-.np-toastIcon { display: inline-flex; flex: none; }
-.np-toastText { min-width: 0; overflow-wrap: anywhere; }
-.np-toastClose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  margin-left: 2px;
-  padding: 0;
+.np-editorTop { flex: none; justify-content: space-between; padding: 4px 8px 8px; }
+.np-editorTop .np-editorControls { display: flex; gap: 4px; }
+.np-fields {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--np-paper-fill);
+  color: var(--np-paper-ink);
+}
+.np-editorTitle, .np-editorBody {
+  width: 100%;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--dsw-radius-md);
   background: transparent;
   color: inherit;
-  cursor: pointer;
-  opacity: 0.8;
+  font: inherit;
 }
-.np-toastClose:hover { background: rgba(255, 255, 255, 0.14); opacity: 1; }
-.np-toastClose:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
-.np-toast[role="alert"] .np-toastIcon { color: #FF9B8F; }
-@keyframes npShimmer { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
-@keyframes npPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
-@keyframes npToastIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
-@media (max-width: 880px) {
-  .np-heroArt { display: none; }
-  .np-heroInner { max-width: none; }
+.np-editorTitle { font-size: 16px; line-height: 24px; font-weight: 500; }
+.np-editorBody {
+  display: block;
+  height: clamp(128px, 35dvh, 340px);
+  resize: none;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  --dsh-scrollbar-track-margin: 4px;
 }
-@media (max-width: 720px) {
-  .np-pageInner { padding-top: calc(var(--dsh-frame-top-clearance, 0px) + 18px); padding-left: 16px; padding-right: 16px; padding-bottom: 44px; }
-  .np-hero { padding: 24px 22px; border-radius: 14px; }
-  .np-heroTitle { font-size: 26px; }
-  .np-toolbarMeta { width: 100%; margin-left: 0; }
-  .np-empty { padding: 34px 18px; }
-  .np-emptyArt { width: 160px; }
+@media (max-height: 480px) {
+  .np-editorBody { height: 112px; }
+}
+.np-editorTitle::placeholder, .np-editorBody::placeholder { color: var(--np-paper-muted); opacity: 1; }
+.np-confirm {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, transparent);
+  border-radius: var(--dsw-radius-lg);
+}
+.np-confirmTitle { margin: 0; font-weight: 500; }
+.np-confirmBody, .np-deleteError { margin: 0; overflow-wrap: anywhere; }
+.np-confirmBody, .np-saveState { color: var(--dsw-alias-label-secondary); }
+.np-confirmActions { justify-content: flex-end; }
+.np-deleteStatus { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.np-editor .np-buttonDanger, .np-deleteError, .np-saveState[data-status="error"] { color: var(--np-error-ink); }
+.np-editorFoot { flex: none; justify-content: space-between; gap: 8px 12px; padding: 8px 8px 0; }
+.np-editorActions { justify-content: flex-end; margin-inline-start: auto; }
+.np-saveWrap { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 28px; overflow-wrap: anywhere; }
+.np-statusDot { flex: none; width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-state-idle-primary); }
+.np-saveState[data-status="saved"] .np-statusDot { background: var(--dsw-alias-state-success-primary); }
+.np-saveState[data-status="saving"] .np-statusDot { background: var(--dsw-alias-state-business-primary); }
+.np-saveState[data-status="dirty"] .np-statusDot, .np-saveState[data-status="unsaved"] .np-statusDot { background: var(--dsw-alias-state-warn-primary); }
+.np-saveState[data-status="error"] .np-statusDot { background: var(--dsw-alias-state-error-primary); }
+
+@media (hover: hover) {
+  .np-note:hover { box-shadow: inset 0 0 0 100vmax var(--dsw-alias-interactive-bg-hover); }
+  .np-page .np-swatch:hover:enabled, .np-modalRoot .np-swatch:hover:enabled {
+    background: color-mix(in srgb, var(--np-paper-fill), var(--np-paper-edge) 10%);
+  }
+  .np-editor .np-buttonDanger:hover:enabled { background: var(--dsw-alias-interactive-bg-hover-danger); }
+}
+.np-page .np-swatch:active:enabled, .np-modalRoot .np-swatch:active:enabled {
+  background: color-mix(in srgb, var(--np-paper-fill), var(--np-paper-edge) 16%);
+}
+@container notepaper (max-width: 560px) {
+  .np-column { padding-inline: 16px; }
+  .np-search { flex-basis: 100%; }
 }
 @media (max-width: 560px) {
-  .np-search { flex-basis: 100%; max-width: none; }
-  .np-toolbar { align-items: flex-start; }
-  .np-modalRoot { padding: 12px; }
-  .np-editor { min-height: 0; padding: 16px 16px 18px; border-radius: 14px; }
-  .np-editorTitle { font-size: 23px; }
-  .np-editorBody { min-height: 190px; max-height: 42vh; }
-  .np-editorActions { width: 100%; justify-content: space-between; }
-  .np-confirmActions { width: 100%; justify-content: flex-end; }
+  .np-modalRoot { padding-inline: 12px; }
+  .np-editorActions { width: 100%; }
+  .np-saveWrap { margin-inline-end: auto; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .np-page *, .np-page *::before, .np-page *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
+@media (pointer: coarse) {
+  .np-searchInput, .np-editorBody { font-size: 16px; }
 }
 `;
 
-    function Hero({ t, canCreate, onCreate }) {
-      return h(
-        'section',
-        { className: 'np-hero', 'aria-labelledby': 'np-page-title' },
-        h(HeroArt),
-        h(
-          'div',
-          { className: 'np-heroInner' },
-          h('p', { className: 'np-heroEyebrow' }, h('span', { className: 'np-heroMark', 'aria-hidden': true }), t('page.eyebrow')),
-          h('h1', { className: 'np-heroTitle', id: 'np-page-title' }, t('page.title')),
-          h('p', { className: 'np-heroSub' }, t('page.subtitle')),
-          h(
-            'div',
-            { className: 'np-heroActions' },
-            h(
-              'button',
-              { type: 'button', className: 'np-btnPrimary', onClick: onCreate, disabled: !canCreate },
-              h(Icon, { name: 'plus', size: 17 }),
-              t('page.new'),
-            ),
-            h('span', { className: 'np-heroMeta' }, t('page.heroMeta')),
+    function PageHeader({ t, canCreate, onCreate, createRef }) {
+      return h('header', { className: 'np-header' },
+        h('div', { className: 'np-column np-headerRow' },
+          h('div', { className: 'np-heading' },
+            h('h1', { className: 'np-pageTitle' }, t('panel.label')),
+            h('p', { className: 'np-meta' }, t('page.storage')),
           ),
+          h(Button, {
+            ref: createRef, variant: 'primary', className: 'np-button np-buttonPrimary',
+            onClick: onCreate, disabled: !canCreate, icon: h(Icon, { name: 'plus' }),
+          }, t('page.new')),
         ),
+      );
+    }
+
+    function Swatch({ t, color, selected, onClick, disabled }) {
+      const label = t('color.' + color);
+      return h(Tooltip, { label, side: 'bottom', portal: true, disabled },
+        h(Button, {
+          size: 'sm', className: 'np-button np-swatch np-paper',
+          'aria-label': label, 'aria-pressed': selected, disabled,
+          style: paperStyle(PAPER[color]), onClick,
+        }, selected ? h(Icon, { name: 'check', size: 14 }) : null),
       );
     }
 
     function Toolbar({ t, query, onQueryChange, colorFilter, onColorFilter, shown, total, searchRef }) {
       const clear = () => {
         onQueryChange('');
-        if (searchRef.current) searchRef.current.focus();
+        searchRef.current?.focus();
       };
-      return h(
-        'div',
-        { className: 'np-toolbar' },
-        h(
-          'div',
-          { className: 'np-search', role: 'search' },
-          h('span', { className: 'np-searchIcon', 'aria-hidden': true }, h(Icon, { name: 'search', size: 16 })),
+      return h('div', { className: 'np-toolbar' },
+        h('div', { className: 'np-search', role: 'search' },
+          h(Icon, { name: 'search' }),
           h('input', {
-            ref: searchRef,
-            className: 'np-searchInput',
-            type: 'search',
-            value: query,
-            placeholder: t('toolbar.searchPlaceholder'),
-            'aria-label': t('toolbar.searchLabel'),
-            autoComplete: 'off',
-            onChange: event => onQueryChange(event.target.value),
+            ref: searchRef, className: 'np-searchInput', type: 'search', value: query,
+            placeholder: t('toolbar.searchPlaceholder'), 'aria-label': t('toolbar.searchLabel'),
+            autoComplete: 'off', onChange: event => onQueryChange(event.target.value),
           }),
-          query !== ''
-            ? h(
-                'button',
-                { type: 'button', className: 'np-searchClear', 'aria-label': t('toolbar.clearSearch'), title: t('toolbar.clearSearch'), onClick: clear },
-                h(Icon, { name: 'close', size: 14 }),
-              )
-            : null,
+          query !== '' ? h(IconButton, { label: t('toolbar.clearSearch'), name: 'close', size: 14, onClick: clear }) : null,
         ),
-        h(
-          'div',
-          { className: 'np-filters', role: 'group', 'aria-label': t('toolbar.filterLabel') },
-          h(
-            'button',
-            { type: 'button', className: 'np-filterAll', 'aria-pressed': colorFilter === 'all' ? 'true' : 'false', onClick: () => onColorFilter('all') },
-            t('toolbar.all'),
-          ),
-          COLOR_ORDER.map(color => {
-            const paper = PAPER[color];
-            const selected = colorFilter === color;
-            return h(
-              'button',
-              {
-                key: color,
-                type: 'button',
-                className: 'np-swatch',
-                'aria-label': t(`color.${color}`),
-                'aria-pressed': selected ? 'true' : 'false',
-                title: t(`color.${color}`),
-                style: { background: paper.fill, borderColor: paper.edge },
-                onClick: () => onColorFilter(selected ? 'all' : color),
-              },
-              selected ? h(Icon, { name: 'check', size: 14 }) : null,
-            );
-          }),
+        h('div', { className: 'np-filters', role: 'group', 'aria-label': t('toolbar.filterLabel') },
+          h(Button, {
+            size: 'sm', variant: 'outline', className: 'np-button np-filterAll',
+            'aria-pressed': colorFilter === 'all', icon: h(Icon, { name: 'check', size: 14 }),
+            onClick: () => onColorFilter('all'),
+          }, t('toolbar.all')),
+          COLOR_ORDER.map(color => h(Swatch, {
+            key: color, t, color, selected: colorFilter === color,
+            onClick: () => onColorFilter(colorFilter === color ? 'all' : color),
+          })),
         ),
-        h('span', { className: 'np-toolbarMeta', 'aria-live': 'polite' }, tr(t('toolbar.count'), { shown, total })),
+        h('span', { className: 'np-meta np-toolbarMeta', 'aria-live': 'polite' }, tr(t('toolbar.count'), { shown, total })),
       );
     }
 
@@ -1422,10 +868,10 @@ window.__ModuleLoader__.load({
         'button',
         {
           type: 'button',
-          className: 'np-note',
+          className: 'np-note np-paper',
           style: paperStyle(paper),
           'aria-label': tr(t('note.openLabel'), { title }),
-          onClick: () => onOpen(note),
+          onClick: event => onOpen(note, event?.currentTarget),
         },
         h(
           'span',
@@ -1452,317 +898,253 @@ window.__ModuleLoader__.load({
     }
 
     function EmptyState({ t, mode, onCreate, onClear }) {
-      if (mode === 'filter') {
-        return h(
-          'div',
-          { className: 'np-empty' },
-          h('span', { className: 'np-emptyIcon', 'aria-hidden': true }, h(Icon, { name: 'search', size: 23 })),
-          h('h2', { className: 'np-emptyTitle' }, t('empty.filterTitle')),
-          h('p', { className: 'np-emptyBody' }, t('empty.filterBody')),
-          h('button', { type: 'button', className: 'np-btnSecondary', onClick: onClear }, t('empty.clear')),
-        );
-      }
-      return h(
-        'div',
-        { className: 'np-empty' },
-        h(EmptyArt),
-        h('h2', { className: 'np-emptyTitle' }, t('empty.title')),
-        h('p', { className: 'np-emptyBody' }, t('empty.body')),
-        h(
-          'button',
-          { type: 'button', className: 'np-btnPrimary', onClick: onCreate, disabled: typeof onCreate !== 'function' },
-          h(Icon, { name: 'plus', size: 16 }),
-          t('empty.cta'),
-        ),
+      const filtered = mode === 'filter';
+      return h('div', { className: 'np-empty' },
+        h('h2', { className: 'np-emptyTitle' }, t(filtered ? 'empty.filterTitle' : 'empty.title')),
+        h('p', { className: 'np-emptyBody' }, t(filtered ? 'empty.filterBody' : 'empty.body')),
+        h(Button, {
+          variant: filtered ? 'outline' : 'primary',
+          className: filtered ? 'np-button' : 'np-button np-buttonPrimary',
+          onClick: filtered ? onClear : onCreate,
+        }, t(filtered ? 'empty.clear' : 'page.new')),
       );
     }
 
-    function SaveState({ draft, status, t, onRetry }) {
+    function SaveState({ draft, status, t, onRetry, disabled }) {
+      const statusRef = useRef(null);
       const info = saveStateMeta(draft, status, t);
       return h(
         'span',
         { className: 'np-saveWrap' },
         h(
           'span',
-          { className: 'np-saveState', 'data-status': info.key, role: 'status', 'aria-live': 'polite' },
+          { ref: statusRef, className: 'np-saveState', 'data-status': info.key, role: 'status', tabIndex: -1 },
           h('span', { className: 'np-statusDot', 'aria-hidden': true }),
           info.label,
         ),
         info.key === 'error' && typeof onRetry === 'function'
-          ? h('button', { type: 'button', className: 'np-statusRetry', onClick: onRetry }, t('editor.retry'))
+          ? h(Button, { size: 'sm', className: 'np-button', disabled, onClick: () => {
+            statusRef.current?.focus();
+            onRetry();
+          } }, t('editor.retry'))
           : null,
       );
     }
 
-    function EditorModal(props) {
-      const { draft, paper, t, status, returnFocus, onClose, onChange, onRetry, onDelete } = props;
+    // A body portal needs to isolate the whole host frame, including its navigation.
+    function isolateBackground(layer) {
+      const backgrounds = [...layer.ownerDocument.body.children].filter(element =>
+        element !== layer && typeof element.inert === 'boolean' &&
+        !['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE'].includes(element.tagName),
+      );
+      const previous = backgrounds.map(element => [element, element.inert, element.getAttribute('aria-hidden')]);
+      for (const [element] of previous) {
+        element.inert = true;
+        element.setAttribute('aria-hidden', 'true');
+      }
+      return () => {
+        for (const [element, wasInert, ariaHidden] of previous) {
+          element.inert = wasInert;
+          if (ariaHidden === null) element.removeAttribute('aria-hidden');
+          else element.setAttribute('aria-hidden', ariaHidden);
+        }
+      };
+    }
+
+    function EditorModal({
+      draft, paper, t, status, deleting, deleteError, returnFocus, fallbackFocus,
+      onClose, onChange, onRetry, onDelete, onClearDeleteError,
+    }) {
+      const layerRef = useRef(null);
       const dialogRef = useRef(null);
       const titleRef = useRef(null);
       const bodyRef = useRef(null);
       const cancelRef = useRef(null);
-      const deleteButtonRef = useRef(null);
-      const wasConfirmingRef = useRef(false);
-      const closeRef = useRef(onClose);
-      const confirmingRef = useRef(false);
+      const confirmRef = useRef(null);
+      const deleteRef = useRef(null);
       const [confirming, setConfirming] = useState(false);
-      closeRef.current = onClose;
-      confirmingRef.current = confirming;
+      const stateRef = useRef(null);
+      stateRef.current = { confirming, deleting, onClose, onClearDeleteError };
 
-      useEffect(() => {
-        const previous =
-          returnFocus && typeof returnFocus.focus === 'function'
-            ? returnFocus
-            : typeof document !== 'undefined'
-              ? document.activeElement
-              : null;
-        const previousOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
-        if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
-        const root = dialogRef.current;
-        const initial =
-          draft.title.trim() === ''
-            ? titleRef.current
-            : bodyRef.current || titleRef.current || root;
-        if (initial && typeof initial.focus === 'function') {
-          try {
-            initial.focus({ preventScroll: true });
-          } catch {
-            try {
-              initial.focus();
-            } catch {
-              /* focus is best effort */
-            }
-          }
-          if (typeof initial.setSelectionRange === 'function' && typeof initial.value === 'string') {
-            try {
-              initial.setSelectionRange(initial.value.length, initial.value.length);
-            } catch {
-              /* textarea/input only */
-            }
-          }
-        }
-        const focusable = () => {
-          if (!root) return [];
-          return Array.from(
-            root.querySelectorAll(
-              'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter(element => element.offsetParent !== null || element === document.activeElement);
+      function cancelDelete() {
+        setConfirming(false);
+        stateRef.current.onClearDeleteError();
+      }
+
+      useLayoutEffect(() => {
+        const layer = layerRef.current;
+        const dialog = dialogRef.current;
+        const doc = layer.ownerDocument;
+        const previous = returnFocus || doc.activeElement;
+        const scrollLock = doc.body.style.overflow;
+        const initial = draft.title.trim() === '' ? titleRef.current : bodyRef.current;
+        initial.focus({ preventScroll: true });
+        initial.setSelectionRange(initial.value.length, initial.value.length);
+        const restoreBackground = isolateBackground(layer);
+        doc.body.style.overflow = 'hidden';
+
+        const handleFocus = event => {
+          if (!dialog.contains(event.target)) dialog.focus({ preventScroll: true });
         };
-        const onKeyDown = event => {
-          if (event.isComposing) return;
-          if (event.key === 'Escape') {
+        const handleKey = event => {
+          if (event.isComposing || event.keyCode === 229) return;
+          const state = stateRef.current;
+          if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
             event.preventDefault();
-            event.stopPropagation();
-            if (confirmingRef.current) {
-              setConfirming(false);
-            } else {
-              closeRef.current && closeRef.current();
-            }
-            return;
-          }
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
-            event.preventDefault();
-            event.stopPropagation();
-            closeRef.current && closeRef.current();
+            event.stopImmediatePropagation();
+            if (state.deleting || event.repeat) return;
+            if (event.key === 'Escape' && state.confirming) cancelDelete();
+            else state.onClose();
             return;
           }
           if (event.key !== 'Tab') return;
-          const list = focusable();
-          if (list.length === 0) {
+          const items = [...dialog.querySelectorAll('button:enabled, input:enabled, textarea:enabled')];
+          const first = items[0];
+          const last = items.at(-1);
+          const active = doc.activeElement;
+          if (!first || !items.includes(active) || active === (event.shiftKey ? first : last)) {
             event.preventDefault();
-            if (root) root.focus();
-            return;
-          }
-          const index = list.indexOf(document.activeElement);
-          const inside = Boolean(root && root.contains(document.activeElement));
-          if (!inside || index === -1) {
-            event.preventDefault();
-            (event.shiftKey ? list[list.length - 1] : list[0]).focus();
-            return;
-          }
-          if (event.shiftKey && index === 0) {
-            event.preventDefault();
-            list[list.length - 1].focus();
-          } else if (!event.shiftKey && index === list.length - 1) {
-            event.preventDefault();
-            list[0].focus();
+            (event.shiftKey ? last || dialog : first || dialog).focus();
           }
         };
-        if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+        doc.addEventListener('focusin', handleFocus);
+        doc.defaultView.addEventListener('keydown', handleKey, true);
         return () => {
-          if (typeof document !== 'undefined') {
-            document.removeEventListener('keydown', onKeyDown, true);
-            document.body.style.overflow = previousOverflow;
-          }
-          if (previous && previous.isConnected && typeof previous.focus === 'function') {
-            try {
-              previous.focus({ preventScroll: true });
-            } catch {
-              try {
-                previous.focus();
-              } catch {
-                /* focus restoration is best effort */
-              }
-            }
-          }
+          doc.removeEventListener('focusin', handleFocus);
+          doc.defaultView.removeEventListener('keydown', handleKey, true);
+          restoreBackground();
+          doc.body.style.overflow = scrollLock;
+          queueMicrotask(() => {
+            if (layer.isConnected || (doc.activeElement !== doc.body && !layer.contains(doc.activeElement))) return;
+            const target = previous?.isConnected && !previous.closest('[inert], [hidden]')
+              ? previous : fallbackFocus.current;
+            if (target?.isConnected) target.focus({ preventScroll: true });
+          });
         };
       }, []);
 
-      useEffect(() => {
-        if (confirming) {
-          wasConfirmingRef.current = true;
-          if (cancelRef.current) cancelRef.current.focus();
-          return;
-        }
-        if (wasConfirmingRef.current) {
-          wasConfirmingRef.current = false;
-          if (deleteButtonRef.current) deleteButtonRef.current.focus();
-        }
-      }, [confirming]);
+      const confirmingBefore = useRef(false);
+      useLayoutEffect(() => {
+        if (deleting) dialogRef.current.focus({ preventScroll: true });
+        else if (confirming) (deleteError ? confirmRef.current : cancelRef.current)?.focus();
+        else if (confirmingBefore.current) deleteRef.current?.focus();
+        confirmingBefore.current = confirming;
+      }, [confirming, deleting, deleteError]);
 
-      const cancelDelete = () => setConfirming(false);
-
-      return h(
-        'div',
-        { className: 'np-modalRoot', 'data-notepaper-modal': 'true' },
+      return createPortal(h('div', { ref: layerRef, className: 'np-modalRoot', 'data-notepaper-modal': 'true' },
         h('div', { className: 'np-modalMask', onClick: onClose, 'aria-hidden': true }),
-        h(
-          'div',
-          {
-            ref: dialogRef,
-            className: 'np-editor',
-            role: 'dialog',
-            'aria-modal': 'true',
-            'aria-label': t('editor.dialogLabel'),
-            tabIndex: -1,
-            style: paperStyle(paper),
-          },
-          h(
-            'div',
-            { className: 'np-editorTop' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'np-pinButton',
-                'aria-pressed': draft.pinned ? 'true' : 'false',
-                title: draft.pinned ? t('editor.unpin') : t('editor.pin'),
+        h('div', {
+          ref: dialogRef, className: 'np-editor', role: 'dialog', 'aria-modal': 'true',
+          'aria-label': t('editor.dialogLabel'), tabIndex: -1,
+        },
+          h('div', { className: 'np-editorTop' },
+            h('h2', { className: 'np-dialogTitle' }, t('editor.dialogLabel')),
+            h('div', { className: 'np-editorControls' },
+              h(Button, {
+                size: 'sm', className: 'np-button np-pinButton',
+                'aria-pressed': draft.pinned, disabled: deleting,
+                icon: h(Icon, { name: draft.pinned ? 'pinned' : 'pin' }),
                 onClick: () => onChange({ pinned: !draft.pinned }),
-              },
-              h(Icon, { name: 'pin', size: 15 }),
-              t('editor.pin'),
-            ),
-            h(
-              'button',
-              { type: 'button', className: 'np-iconButton', 'aria-label': t('editor.close'), title: t('editor.close'), onClick: onClose },
-              h(Icon, { name: 'close', size: 18 }),
+              }, t('editor.pin')),
+              h(IconButton, { label: t('editor.close'), name: 'close', disabled: deleting, onClick: onClose }),
             ),
           ),
-          h('input', {
-            ref: titleRef,
-            className: 'np-editorTitle',
-            type: 'text',
-            value: draft.title,
-            placeholder: t('editor.titlePlaceholder'),
-            'aria-label': t('editor.titleLabel'),
-            maxLength: TITLE_MAX,
-            autoComplete: 'off',
-            spellCheck: true,
-            onChange: event => onChange({ title: event.target.value }),
-          }),
-          h('textarea', {
-            ref: bodyRef,
-            className: 'np-editorBody',
-            value: draft.body,
-            placeholder: t('editor.bodyPlaceholder'),
-            'aria-label': t('editor.bodyLabel'),
-            maxLength: BODY_MAX,
-            spellCheck: true,
-            onChange: event => onChange({ body: event.target.value }),
-          }),
-          confirming
-            ? h(
-                'div',
-                { className: 'np-confirm', role: 'group', 'aria-labelledby': 'np-delete-confirm-title', 'aria-describedby': 'np-delete-confirm-body' },
-                h(
-                  'div',
-                  { className: 'np-confirmText' },
-                  h('p', { className: 'np-confirmTitle', id: 'np-delete-confirm-title' }, t('editor.deleteConfirmTitle')),
-                  h('p', { className: 'np-confirmBody', id: 'np-delete-confirm-body' }, t('editor.deleteConfirmBody')),
-                ),
-                h(
-                  'div',
-                  { className: 'np-confirmActions' },
-                  h('button', { ref: cancelRef, type: 'button', className: 'np-btnGhostDark', onClick: cancelDelete }, t('editor.cancel')),
-                  h('button', { type: 'button', className: 'np-btnDanger', onClick: onDelete }, t('editor.confirmDelete')),
-                ),
-              )
-            : null,
-          h(
-            'div',
-            { className: 'np-editorFoot' },
-            h(
-              'div',
-              { className: 'np-colors', role: 'group', 'aria-label': t('editor.colorLabel') },
-              COLOR_ORDER.map(color => {
-                const swatch = PAPER[color];
-                const selected = draft.color === color;
-                return h(
-                  'button',
-                  {
-                    key: color,
-                    type: 'button',
-                    className: 'np-swatch',
-                    'aria-label': t(`color.${color}`),
-                    'aria-pressed': selected ? 'true' : 'false',
-                    title: t(`color.${color}`),
-                    style: { background: swatch.fill, borderColor: swatch.edge },
-                    onClick: () => onChange({ color }),
-                  },
-                  selected ? h(Icon, { name: 'check', size: 14 }) : null,
-                );
+          h('div', { className: 'np-editorScroll' },
+            h('div', { className: 'np-fields np-paper', style: paperStyle(paper) },
+              h('input', {
+                ref: titleRef, className: 'np-editorTitle', type: 'text', value: draft.title,
+                placeholder: t('editor.titlePlaceholder'), 'aria-label': t('editor.titleLabel'),
+                maxLength: TITLE_MAX, autoComplete: 'off', spellCheck: true, disabled: deleting,
+                onChange: event => onChange({ title: event.target.value }),
+              }),
+              h('textarea', {
+                ref: bodyRef, className: 'np-editorBody', value: draft.body,
+                placeholder: t('editor.bodyPlaceholder'), 'aria-label': t('editor.bodyLabel'),
+                maxLength: BODY_MAX, spellCheck: true, disabled: deleting,
+                onChange: event => onChange({ body: event.target.value }),
               }),
             ),
-            h(
-              'div',
-              { className: 'np-editorActions' },
-              h(SaveState, { draft, status, t, onRetry }),
-              h(
-                'button',
-                { ref: deleteButtonRef, type: 'button', className: 'np-editorDelete', title: t('editor.delete'), onClick: () => setConfirming(true) },
-                h(Icon, { name: 'trash', size: 15 }),
-                t('editor.delete'),
+            confirming ? h('div', {
+              className: 'np-confirm', role: 'group',
+              'aria-labelledby': 'np-delete-confirm-title', 'aria-describedby': 'np-delete-confirm-body',
+            },
+              h('div', null,
+                h('p', { className: 'np-confirmTitle', id: 'np-delete-confirm-title' }, t('editor.deleteConfirmTitle')),
+                h('p', { className: 'np-confirmBody', id: 'np-delete-confirm-body' }, t('editor.deleteConfirmBody')),
               ),
-              h('button', { type: 'button', className: 'np-btnDark', onClick: onClose }, t('editor.done')),
+              h('div', { className: 'np-confirmActions' },
+                h('span', { className: deleting ? 'np-deleteStatus' : 'np-deleteStatus np-deleteError', role: 'status' },
+                  deleting ? t('editor.deleting') : deleteError ? t('editor.deleteFailed') : '',
+                ),
+                h(Button, {
+                  ref: cancelRef, size: 'sm', className: 'np-button', disabled: deleting, onClick: cancelDelete,
+                }, t('editor.cancel')),
+                h(Button, {
+                  ref: confirmRef, size: 'sm', variant: 'outline', className: 'np-button np-buttonDanger',
+                  disabled: deleting, onClick: onDelete,
+                }, t('editor.confirmDelete')),
+              ),
+            ) : null,
+          ),
+          h('div', { className: 'np-editorFoot' },
+            h('div', { className: 'np-colors', role: 'group', 'aria-label': t('editor.colorLabel') },
+              COLOR_ORDER.map(color => h(Swatch, {
+                key: color, t, color, selected: draft.color === color, disabled: deleting,
+                onClick: () => onChange({ color }),
+              })),
+            ),
+            h('div', { className: 'np-editorActions' },
+              h(SaveState, { draft, status, t, onRetry, disabled: deleting }),
+              h(Button, {
+                ref: deleteRef, size: 'sm', className: 'np-button np-buttonDanger',
+                disabled: deleting || confirming, icon: h(Icon, { name: 'trash' }),
+                onClick: () => setConfirming(true),
+              }, t('editor.delete')),
+              h(Button, {
+                size: 'sm', variant: 'primary', className: 'np-button np-buttonPrimary',
+                disabled: deleting, onClick: onClose,
+              }, t('editor.done')),
             ),
           ),
         ),
-      );
+      ), document.body);
     }
 
-    function Toast({ toast, t, onDismiss }) {
-      if (!toast) return null;
-      const text =
-        toast.key === 'toast.deleteFailed'
-          ? tr(t(toast.key), { message: errorText(toast.error, t) })
-          : t(toast.key);
-      const isError = toast.tone === 'error';
-      return h(
-        'div',
-        {
-          className: 'np-toast',
-          role: isError ? 'alert' : 'status',
-          'aria-live': isError ? 'assertive' : 'polite',
-          'aria-atomic': true,
+    function createToastSource() {
+      let state = null;
+      let sequence = 0;
+      const listeners = new Set();
+      const publish = next => {
+        state = next;
+        for (const listener of listeners) listener();
+      };
+      return {
+        getSnapshot: () => state,
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
         },
-        h('span', { className: 'np-toastIcon', 'aria-hidden': true }, h(Icon, { name: isError ? 'alert' : 'check', size: 16 })),
-        h('span', { className: 'np-toastText' }, text),
-        h(
-          'button',
-          { type: 'button', className: 'np-toastClose', 'aria-label': t('toast.dismiss'), title: t('toast.dismiss'), onClick: onDismiss },
-          h(Icon, { name: 'close', size: 13 }),
-        ),
-      );
+        report(key, tone) {
+          publish({ key, tone, id: ++sequence });
+        },
+        dismiss(notice) {
+          if (state === notice) publish(null);
+        },
+      };
+    }
+
+    const toastSource = createToastSource();
+
+    function NotepaperToast({ t }) {
+      const notice = useSyncExternalStore(toastSource.subscribe, toastSource.getSnapshot);
+      if (!notice) return null;
+      const dismiss = () => toastSource.dismiss(notice);
+      return h(Toast, {
+        key: notice.id, text: t(notice.key), tone: notice.tone,
+        icon: notice.tone === 'success' ? undefined : h(Icon, { name: 'alert' }),
+        holdMs: notice.tone === 'success' ? 3200 : 5000, onDone: dismiss,
+        actions: [{ prefix: ' ', label: t('toast.dismiss'), onClick: dismiss }],
+      });
     }
 
     function NotepaperPage(props) {
@@ -1774,27 +1156,20 @@ window.__ModuleLoader__.load({
       const [colorFilter, setColorFilter] = useState('all');
       const [editor, setEditor] = useState(null);
       const [saveStatus, setSaveStatus] = useState('idle');
-      const [toast, setToast] = useState(null);
+      const [deleting, setDeleting] = useState(false);
+      const [deleteError, setDeleteError] = useState(false);
 
       const draftRef = useRef(null);
       const editVersionRef = useRef(0);
       const noteVersionRef = useRef(new Map());
       const saveTimerRef = useRef(null);
       const tombstonesRef = useRef(new Set());
-      const toastIdRef = useRef(0);
+      const deletingRef = useRef(false);
+      const mountedRef = useRef(false);
       const searchRef = useRef(null);
+      const createRef = useRef(null);
       const flushRef = useRef(null);
       const returnFocusRef = useRef(null);
-
-      const showToast = (key, options = {}) => {
-        toastIdRef.current += 1;
-        setToast({
-          id: toastIdRef.current,
-          key,
-          tone: options.tone === 'error' ? 'error' : 'success',
-          error: options.error || null,
-        });
-      };
 
       function enqueueSave(snapshot, version) {
         const id = snapshot.id;
@@ -1839,12 +1214,10 @@ window.__ModuleLoader__.load({
                 setSaveStatus('saved');
               }
             }
-          } catch (error) {
-            if (tombstonesRef.current.has(id)) return;
-            if (openHere() && isLatest()) {
-              setSaveStatus('error');
-            }
-            showToast('toast.saveFailed', { tone: 'error', error });
+          } catch {
+            if (tombstonesRef.current.has(id) || !isLatest()) return;
+            if (mountedRef.current && openHere()) setSaveStatus('error');
+            else toastSource.report('toast.saveFailed', 'error');
           }
         });
       }
@@ -1864,7 +1237,6 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         let cancelled = false;
         setLoadError(null);
-        setNotes(null);
         waitForWrites()
           .then(() => request('/state'))
           .then(payload => {
@@ -1900,23 +1272,16 @@ window.__ModuleLoader__.load({
       }, [reloadKey]);
 
       useEffect(() => {
-        if (!toast) return undefined;
-        const timer = setTimeout(
-          () => setToast(current => (current && current.id === toast.id ? null : current)),
-          toast.tone === 'error' ? 6000 : 4200,
-        );
-        return () => clearTimeout(timer);
-      }, [toast]);
-
-      useEffect(() => {
+        mountedRef.current = true;
         return () => {
+          mountedRef.current = false;
           if (typeof flushRef.current === 'function') flushRef.current();
         };
       }, []);
 
       function updateDraft(patch) {
         const previous = draftRef.current;
-        if (!previous) return;
+        if (!previous || deletingRef.current) return;
         const version = editVersionRef.current + 1;
         editVersionRef.current = version;
         noteVersionRef.current.set(previous.id, version);
@@ -1952,32 +1317,34 @@ window.__ModuleLoader__.load({
         }, AUTOSAVE_MS);
       }
 
-      function openNew() {
+      function openNew(event) {
         if (notes === null || draftRef.current) return;
         const note = makeLocalNote();
         ensureNoteVersion(note.id);
-        returnFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+        returnFocusRef.current = event?.currentTarget ?? createRef.current;
         draftRef.current = note;
         setQuery('');
         setColorFilter('all');
         setNotes(list => (list ? [...list, note] : [note]));
         setEditor(note);
+        setDeleteError(false);
         setSaveStatus('idle');
       }
 
-      function openNote(note) {
+      function openNote(note, trigger) {
         if (draftRef.current) return;
         const draft = { ...note };
         ensureNoteVersion(draft.id);
-        returnFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+        returnFocusRef.current = trigger ?? createRef.current;
         draftRef.current = draft;
         setEditor(draft);
+        setDeleteError(false);
         setSaveStatus('idle');
       }
 
       function closeEditor() {
         const draft = draftRef.current;
-        if (!draft) return;
+        if (!draft || deletingRef.current) return;
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
@@ -2010,7 +1377,7 @@ window.__ModuleLoader__.load({
 
       function retrySave() {
         const draft = draftRef.current;
-        if (!draft) return;
+        if (!draft || deletingRef.current) return;
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
@@ -2023,37 +1390,37 @@ window.__ModuleLoader__.load({
 
       function deleteCurrentNote() {
         const draft = draftRef.current;
-        if (!draft) return;
+        if (!draft || deletingRef.current) return;
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
         }
-        const removed = { ...draft };
         const id = draft.id;
-        tombstonesRef.current.add(id);
-        draftRef.current = null;
-        setEditor(null);
-        setSaveStatus('idle');
-        setNotes(list => (list ? list.filter(note => note.id !== id) : list));
+        deletingRef.current = true;
+        setDeleting(true);
+        setDeleteError(false);
         enqueueWrite(async () => {
           try {
             await request('/notes/delete', { method: 'POST', body: JSON.stringify({ id }) });
             forgetDraft(id);
             noteVersionRef.current.delete(id);
-            tombstonesRef.current.delete(id);
-            showToast('toast.deleted');
-          } catch (error) {
-            tombstonesRef.current.delete(id);
-            setNotes(list => {
-              const current = list || [];
-              return current.some(note => note.id === id) ? current : [...current, removed];
-            });
-            showToast('toast.deleteFailed', { tone: 'error', error });
+            draftRef.current = null;
+            setNotes(list => (list ? list.filter(note => note.id !== id) : list));
+            setEditor(null);
+            setSaveStatus('idle');
+            toastSource.report('toast.deleted', 'success');
+          } catch {
+            setDeleteError(true);
+            if (!mountedRef.current) toastSource.report('editor.deleteFailed', 'error');
+          } finally {
+            deletingRef.current = false;
+            setDeleting(false);
           }
         });
       }
 
       flushRef.current = () => {
+        if (deletingRef.current) return;
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
@@ -2089,15 +1456,16 @@ window.__ModuleLoader__.load({
         setColorFilter('all');
       };
 
+      const retryLoad = () => setReloadKey(key => key + 1);
+      const loadErrorBody = ['forbidden', 'network'].includes(loadError?.code)
+        ? errorText(loadError, t) : t('state.loadErrorBody');
+      const retryButton = h(Button, { variant: 'outline', className: 'np-button', onClick: retryLoad }, t('state.retry'));
       let content;
-      if (loadError) {
-        content = h(
-          'div',
-          { className: 'np-error', role: 'alert' },
-          h('span', { className: 'np-errorIcon', 'aria-hidden': true }, h(Icon, { name: 'alert', size: 22 })),
-          h('h2', { className: 'np-errorTitle' }, t('state.loadErrorTitle')),
-          h('p', { className: 'np-errorBody' }, t('state.loadErrorBody')),
-          h('button', { type: 'button', className: 'np-btnSecondary', onClick: () => setReloadKey(key => key + 1) }, h(Icon, { name: 'refresh', size: 15 }), t('state.retry')),
+      if (loadError && !notes?.length) {
+        content = h('div', { className: 'np-error' },
+          h('h2', { className: 'np-errorTitle', role: 'alert' }, t('state.loadErrorTitle')),
+          h('p', { className: 'np-errorBody' }, loadErrorBody),
+          retryButton,
         );
       } else if (notes === null) {
         content = h(
@@ -2137,13 +1505,12 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'np-page', 'data-notepaper': 'true' },
-        h('style', { 'data-notepaper-style': 'true' }, CSS_TEXT),
         h(
           'div',
-          { className: 'np-pageInner', 'aria-hidden': editor ? 'true' : undefined, inert: editor ? true : undefined },
-          h(Hero, { t, canCreate: notes !== null, onCreate: openNew }),
+          { className: 'np-pageInner' },
+          h(PageHeader, { t, canCreate: notes !== null, onCreate: openNew, createRef }),
           notes !== null
-            ? h(Toolbar, {
+            ? h('div', { className: 'np-column' }, h(Toolbar, {
                 t,
                 query,
                 onQueryChange: setQuery,
@@ -2152,9 +1519,14 @@ window.__ModuleLoader__.load({
                 shown: visible.length,
                 total,
                 searchRef,
-              })
+              }))
             : null,
-          h('section', { className: 'np-content', 'aria-label': t('note.listLabel') }, content),
+          h('section', { className: 'np-column np-content', 'aria-label': t('note.listLabel') },
+            loadError && notes?.length ? h('div', { className: 'np-notice' },
+              h('span', { role: 'alert' }, t('state.loadErrorTitle')), retryButton,
+            ) : null,
+            content,
+          ),
         ),
         editor
           ? h(EditorModal, {
@@ -2162,15 +1534,16 @@ window.__ModuleLoader__.load({
               draft: editor,
               paper: editorPaper,
               t,
-              status: saveStatus,
+              status: saveStatus, deleting, deleteError,
+              onClearDeleteError: () => setDeleteError(false),
               returnFocus: returnFocusRef.current,
+              fallbackFocus: createRef,
               onClose: closeEditor,
               onChange: updateDraft,
               onRetry: retrySave,
               onDelete: deleteCurrentNote,
             })
           : null,
-        h(Toast, { toast, t, onDismiss: () => setToast(null) }),
       );
     }
 
@@ -2187,6 +1560,17 @@ window.__ModuleLoader__.load({
           /* logging must never break registration */
         }
       }
+      ctx.effect(() => {
+        if (typeof document === 'undefined') return () => {};
+        const style = document.createElement('style');
+        style.dataset.notepaperStyle = 'true';
+        style.textContent = CSS_TEXT;
+        document.head.append(style);
+        return () => style.remove();
+      }, 'notepaper: styles');
+      ctx.slots.inject('shell.overlay', () =>
+        ctx.slots.register({ name: 'shell.overlay', id: 'notepaper.toast', locale: NS }, NotepaperToast),
+      );
       ctx.slots.inject('main', () =>
         ctx.slots.register(
           {
@@ -2234,6 +1618,12 @@ window.__ModuleLoader__.load({
         formatRelativeTime,
         saveStateMeta,
         NotepaperPanelIcon,
+        NoteCard,
+        Toolbar,
+        EditorModal,
+        isolateBackground,
+        createToastSource,
+        toastSource,
       },
     };
   },
