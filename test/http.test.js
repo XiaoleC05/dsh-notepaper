@@ -192,3 +192,79 @@ test('enforces methods, routes, content type, same-origin posts and body shape',
     assert.equal((await response.json()).error.code, 'invalid_note');
   });
 });
+
+test('registers the API route through ctx.effect with the DSH 0.4 WebRoute shape and releases it on dispose', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notepaper-effect-'));
+  const file = join(dir, 'storages', 'notepaper', 'notes.json');
+  try {
+    let registered = null;
+    const effectLabels = [];
+    const ctx = {
+      effect(fn, label) {
+        effectLabels.push(label);
+        return fn();
+      },
+      webServer: {
+        register(spec) {
+          registered = spec;
+          return () => {
+            registered = null;
+          };
+        },
+      },
+    };
+    apply(ctx, { storageFile: file });
+    assert.deepEqual(effectLabels, ['notepaper: API']);
+    assert.ok(registered, 'the effect callback registers the route');
+    assert.deepEqual(Object.keys(registered).sort(), ['auth', 'handler', 'kind', 'path']);
+    assert.equal(registered.kind, 'prefix');
+    assert.equal(registered.path, API_PREFIX);
+    assert.equal(registered.auth, 'required');
+    assert.equal(typeof registered.handler, 'function');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('route disposer returned through ctx.effect removes the registration', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notepaper-dispose-'));
+  const file = join(dir, 'storages', 'notepaper', 'notes.json');
+  try {
+    let routes = 0;
+    let dispose = null;
+    const ctx = {
+      effect(fn) {
+        dispose = fn();
+        return dispose;
+      },
+      webServer: {
+        register() {
+          routes += 1;
+          return () => {
+            routes -= 1;
+          };
+        },
+      },
+    };
+    apply(ctx, { storageFile: file });
+    assert.equal(routes, 1);
+    assert.equal(typeof dispose, 'function');
+    dispose();
+    assert.equal(routes, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('owner check requires a live peer whose principal kind is owner', async () => {
+  const peers = [undefined, null, {}, { principal: {} }, { principal: { kind: 'guest' } }, { principal: { kind: 'Owner' } }];
+  for (const peer of peers) {
+    await withApi(peer, async base => {
+      const response = await fetch(base + `${API_PREFIX}/health`);
+      assert.equal(response.status, 403);
+      const payload = await response.json();
+      assert.equal(payload.ok, false);
+      assert.equal(payload.error.code, 'forbidden');
+    });
+  }
+});

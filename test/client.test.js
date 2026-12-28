@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -266,4 +267,35 @@ test('only discards blank, default-colored, unpinned new drafts', async () => {
   assert.equal(isBlankNewDraft({ ...base, body: 'Body' }), false);
   assert.equal(isBlankNewDraft({ ...base, color: 'rose' }), false);
   assert.equal(isBlankNewDraft({ ...base, pinned: true }), false);
+});
+
+test('uses only theme tokens defined by DSH 0.4.0-rc.1 and drops retired aliases', async () => {
+  const client = await readFile(resolve(root, 'client.js'), 'utf8');
+  // --dsw-alias-* tokens defined in DSH 0.4.0-rc.1 ui-theme/src/styles/design-platform.css.
+  const officialAliases = new Set([
+    '--dsw-alias-bg-base',
+    '--dsw-alias-bg-layer-1',
+    '--dsw-alias-bg-layer-2',
+    '--dsw-alias-bg-mask-1',
+    '--dsw-alias-border-l1',
+    '--dsw-alias-border-l2',
+    '--dsw-alias-brand-primary',
+    '--dsw-alias-interactive-bg-hover',
+    '--dsw-alias-label-primary',
+    '--dsw-alias-label-secondary',
+    '--dsw-alias-label-tertiary',
+    '--dsw-alias-state-business-primary',
+    '--dsw-alias-state-error-primary',
+    '--dsw-alias-toast-bg',
+    '--dsw-alias-toast-label',
+  ]);
+  const usedAliases = new Set([...client.matchAll(/var\((--dsw-alias-[a-z0-9-]+)/g)].map(match => match[1]));
+  assert.deepEqual([...usedAliases].sort(), [...officialAliases].sort());
+  for (const retired of ['--dsw-alias-bg-layer1', '--dsw-alias-bg-layer2', '--dsw-alias-success', '--dsw-alias-warning', '--dsw-alias-danger']) {
+    assert.equal(client.includes(retired), false, `client.js still references retired token ${retired}`);
+  }
+  // Non-alias host variables still defined by DSH 0.4.0-rc.1 (ui-theme elevation, ui-layout frame).
+  for (const token of ['--dsw-elevation-prominent', '--dsh-frame-top-clearance', '--dsh-frame-overlay-top']) {
+    assert.ok(client.includes(`var(${token}`), `client.js should read ${token}`);
+  }
 });
